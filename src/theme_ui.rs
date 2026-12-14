@@ -3,7 +3,7 @@ use std::sync::{Mutex, OnceLock};
 use windows_sys::Win32::Foundation::{LPARAM, LRESULT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen, CreateSolidBrush,
-    DeleteDC, DeleteObject, DrawTextW, Ellipse, FillRect, FrameRect, HBRUSH, HDC, HFONT, HGDIOBJ,
+    DeleteDC, DeleteObject, DrawTextW, FillRect, FrameRect, HBRUSH, HDC, HFONT, HGDIOBJ,
     PS_SOLID, RoundRect, SRCCOPY, SelectObject, SetBkMode, SetTextColor,
 };
 use windows_sys::Win32::UI::Controls::DRAWITEMSTRUCT;
@@ -52,8 +52,18 @@ const BTN_SEC_DARK_PRESS: u32 = 0x00292929;
 const BTN_SEC_DARK_BORDER: u32 = 0x00484848;
 
 const BTN_TEXT_DISABLED: u32 = 0x00808080;
-const TOGGLE_OFF_TRACK_LIGHT: u32 = 0x008A8A8A;
-const TOGGLE_OFF_TRACK_DARK: u32 = 0x00999999;
+const TOGGLE_OFF_BORDER_LIGHT: u32 = 0x00999999;
+const TOGGLE_OFF_BORDER_DARK: u32 = 0x009A9A9A;
+const TOGGLE_OFF_KNOB_LIGHT: u32 = 0x005F5F5F;
+const TOGGLE_OFF_KNOB_DARK: u32 = 0x009A9A9A;
+const TOGGLE_OFF_FILL_HOVER_LIGHT: u32 = 0x00F0F0F0;
+const TOGGLE_OFF_FILL_HOVER_DARK: u32 = 0x003A3A3A;
+const TOGGLE_OFF_BORDER_HOVER_LIGHT: u32 = 0x00868686;
+const TOGGLE_OFF_BORDER_HOVER_DARK: u32 = 0x00ADADAD;
+const TOGGLE_OFF_KNOB_HOVER_LIGHT: u32 = 0x00484848;
+const TOGGLE_OFF_KNOB_HOVER_DARK: u32 = 0x00B5B5B5;
+const TOGGLE_KNOB_ON_LIGHT: u32 = 0x00FFFFFF;
+const TOGGLE_KNOB_ON_DARK: u32 = 0x00000000;
 
 pub fn is_dark() -> bool {
     theme::get_theme().map(|t| t == Theme::Dark).unwrap_or(false)
@@ -201,6 +211,195 @@ fn lerp_color(a: u32, b: u32, t: f32) -> u32 {
         ((ca + (cb - ca) * t).round() as u32).min(255) << shift
     };
     mix(0) | mix(8) | mix(16)
+}
+
+// ---- GDI+ 抗锯齿矢量绘制（用于开关等需要平滑边缘的形状）----
+mod gp {
+    use std::ffi::c_void;
+    use std::ptr;
+    use std::sync::OnceLock;
+    use windows_sys::Win32::Graphics::Gdi::HDC;
+
+    type GpGraphics = *mut c_void;
+    type GpBrush = *mut c_void;
+    type GpPath = *mut c_void;
+    type GpPen = *mut c_void;
+
+    #[repr(C)]
+    struct GdiplusStartupInput {
+        version: u32,
+        debug_event_callback: *const c_void,
+        suppress_background_thread: i32,
+        suppress_external_codecs: i32,
+    }
+
+    #[link(name = "gdiplus")]
+    unsafe extern "system" {
+        fn GdiplusStartup(
+            token: *mut usize,
+            input: *const GdiplusStartupInput,
+            output: *mut c_void,
+        ) -> i32;
+        fn GdipCreateFromHDC(hdc: HDC, graphics: *mut GpGraphics) -> i32;
+        fn GdipDeleteGraphics(graphics: GpGraphics) -> i32;
+        fn GdipSetPageUnit(graphics: GpGraphics, unit: i32) -> i32;
+        fn GdipSetSmoothingMode(graphics: GpGraphics, mode: i32) -> i32;
+        fn GdipSetPixelOffsetMode(graphics: GpGraphics, mode: i32) -> i32;
+        fn GdipCreateSolidFill(color: u32, brush: *mut GpBrush) -> i32;
+        fn GdipDeleteBrush(brush: GpBrush) -> i32;
+        fn GdipCreatePath(fill_mode: i32, path: *mut GpPath) -> i32;
+        fn GdipDeletePath(path: GpPath) -> i32;
+        fn GdipAddPathArc(
+            path: GpPath,
+            x: f32,
+            y: f32,
+            w: f32,
+            h: f32,
+            start_angle: f32,
+            sweep_angle: f32,
+        ) -> i32;
+        fn GdipClosePathFigure(path: GpPath) -> i32;
+        fn GdipFillPath(graphics: GpGraphics, brush: GpBrush, path: GpPath) -> i32;
+        fn GdipFillEllipse(
+            graphics: GpGraphics,
+            brush: GpBrush,
+            x: f32,
+            y: f32,
+            w: f32,
+            h: f32,
+        ) -> i32;
+        fn GdipCreatePen1(color: u32, width: f32, unit: i32, pen: *mut GpPen) -> i32;
+        fn GdipDeletePen(pen: GpPen) -> i32;
+        fn GdipDrawPath(graphics: GpGraphics, pen: GpPen, path: GpPath) -> i32;
+        fn GdipSetPenLineJoin(pen: GpPen, line_join: i32) -> i32;
+    }
+
+    static STARTED: OnceLock<bool> = OnceLock::new();
+
+    fn ensure_started() -> bool {
+        *STARTED.get_or_init(|| unsafe {
+            let input = GdiplusStartupInput {
+                version: 1,
+                debug_event_callback: ptr::null(),
+                suppress_background_thread: 0,
+                suppress_external_codecs: 0,
+            };
+            let mut token: usize = 0;
+            GdiplusStartup(&mut token, &input, ptr::null_mut()) == 0
+        })
+    }
+
+    /// COLORREF (0x00BBGGRR) -> GDI+ ARGB (0xAARRGGBB)
+    fn argb(colorref: u32) -> u32 {
+        let r = colorref & 0xFF;
+        let g = (colorref >> 8) & 0xFF;
+        let b = (colorref >> 16) & 0xFF;
+        0xFF00_0000 | (r << 16) | (g << 8) | b
+    }
+
+    unsafe fn round_rect_path(x: f32, y: f32, w: f32, h: f32, radius: f32) -> GpPath {
+        unsafe {
+            let mut path: GpPath = ptr::null_mut();
+            if GdipCreatePath(0, &mut path) != 0 || path.is_null() {
+                return ptr::null_mut();
+            }
+            let r = radius.clamp(0.0, w.min(h) * 0.5);
+            let d = r * 2.0;
+            // 四段 90° 圆弧顺时针拼接，GdipAddPathArc 会自动补齐连接直线
+            GdipAddPathArc(path, x, y, d, d, 180.0, 90.0);
+            GdipAddPathArc(path, x + w - d, y, d, d, 270.0, 90.0);
+            GdipAddPathArc(path, x + w - d, y + h - d, d, d, 0.0, 90.0);
+            GdipAddPathArc(path, x, y + h - d, d, d, 90.0, 90.0);
+            GdipClosePathFigure(path);
+            path
+        }
+    }
+
+    pub struct Canvas(GpGraphics);
+
+    impl Canvas {
+        pub unsafe fn new(hdc: HDC) -> Option<Self> {
+            unsafe {
+                if !ensure_started() {
+                    return None;
+                }
+                let mut g: GpGraphics = ptr::null_mut();
+                if GdipCreateFromHDC(hdc, &mut g) != 0 || g.is_null() {
+                    return None;
+                }
+                GdipSetPageUnit(g, 2); // UnitPixel
+                GdipSetSmoothingMode(g, 4); // SmoothingModeAntiAlias
+                GdipSetPixelOffsetMode(g, 2); // PixelOffsetModeHighQuality
+                Some(Canvas(g))
+            }
+        }
+
+        pub unsafe fn fill_round_rect(
+            &self,
+            x: f32,
+            y: f32,
+            w: f32,
+            h: f32,
+            radius: f32,
+            colorref: u32,
+        ) {
+            unsafe {
+                let path = round_rect_path(x, y, w, h, radius);
+                if path.is_null() {
+                    return;
+                }
+                let mut brush: GpBrush = ptr::null_mut();
+                if GdipCreateSolidFill(argb(colorref), &mut brush) == 0 && !brush.is_null() {
+                    GdipFillPath(self.0, brush, path);
+                    GdipDeleteBrush(brush);
+                }
+                GdipDeletePath(path);
+            }
+        }
+
+        pub unsafe fn stroke_round_rect(
+            &self,
+            x: f32,
+            y: f32,
+            w: f32,
+            h: f32,
+            radius: f32,
+            width: f32,
+            colorref: u32,
+        ) {
+            unsafe {
+                let path = round_rect_path(x, y, w, h, radius);
+                if path.is_null() {
+                    return;
+                }
+                let mut pen: GpPen = ptr::null_mut();
+                if GdipCreatePen1(argb(colorref), width.max(0.5), 2, &mut pen) == 0
+                    && !pen.is_null()
+                {
+                    GdipSetPenLineJoin(pen, 2); // LineJoinRound
+                    GdipDrawPath(self.0, pen, path);
+                    GdipDeletePen(pen);
+                }
+                GdipDeletePath(path);
+            }
+        }
+
+        pub unsafe fn fill_ellipse(&self, x: f32, y: f32, w: f32, h: f32, colorref: u32) {
+            unsafe {
+                let mut brush: GpBrush = ptr::null_mut();
+                if GdipCreateSolidFill(argb(colorref), &mut brush) == 0 && !brush.is_null() {
+                    GdipFillEllipse(self.0, brush, x, y, w, h);
+                    GdipDeleteBrush(brush);
+                }
+            }
+        }
+    }
+
+    impl Drop for Canvas {
+        fn drop(&mut self) {
+            unsafe { GdipDeleteGraphics(self.0) };
+        }
+    }
 }
 
 // ---- WinUI 3 风格平滑动画状态（16ms / 60fps，ease-out cubic）----
@@ -538,6 +737,7 @@ pub unsafe fn draw_owner_toggle(dis: &DRAWITEMSTRUCT) -> LRESULT {
 
         let card_bg = card_color();
         let k = dpi_scale_for_window(dis.hwndItem);
+        let kf = k as f32;
         let checked = chk_state(dis.CtlID);
         let pos = anim_value(dis.CtlID, if checked { 1.0 } else { 0.0 });
         let hot = (dis.itemState & 0x0040) != 0;
@@ -546,74 +746,111 @@ pub unsafe fn draw_owner_toggle(dis: &DRAWITEMSTRUCT) -> LRESULT {
         let mut buf = [0u16; 128];
         let n = GetWindowTextW(dis.hwndItem, buf.as_mut_ptr(), buf.len() as i32) as usize;
 
+        // WinUI 3 配色：浅色/深色分别取 Fluent 调色板
+        let accent = if dark { ACCENT_DARK } else { ACCENT_LIGHT };
+        let accent_hover = if dark { ACCENT_DARK_HOVER } else { ACCENT_LIGHT_HOVER };
+        let accent_press = if dark { ACCENT_DARK_PRESS } else { ACCENT_LIGHT_PRESS };
+        let off_border = if dark {
+            TOGGLE_OFF_BORDER_DARK
+        } else {
+            TOGGLE_OFF_BORDER_LIGHT
+        };
+        let off_knob = if dark {
+            TOGGLE_OFF_KNOB_DARK
+        } else {
+            TOGGLE_OFF_KNOB_LIGHT
+        };
+        let off_fill_hover = if dark {
+            TOGGLE_OFF_FILL_HOVER_DARK
+        } else {
+            TOGGLE_OFF_FILL_HOVER_LIGHT
+        };
+        let off_border_hover = if dark {
+            TOGGLE_OFF_BORDER_HOVER_DARK
+        } else {
+            TOGGLE_OFF_BORDER_HOVER_LIGHT
+        };
+        let off_knob_hover = if dark {
+            TOGGLE_OFF_KNOB_HOVER_DARK
+        } else {
+            TOGGLE_OFF_KNOB_HOVER_LIGHT
+        };
+        let knob_on = if dark {
+            TOGGLE_KNOB_ON_DARK
+        } else {
+            TOGGLE_KNOB_ON_LIGHT
+        };
+
+        let on_fill = if pressed {
+            accent_press
+        } else if hot {
+            accent_hover
+        } else {
+            accent
+        };
+        let hovered = hot || pressed;
+        let off_fill = if hovered { off_fill_hover } else { card_bg };
+        let off_stroke = if hovered { off_border_hover } else { off_border };
+        let off_knob_c = if hovered { off_knob_hover } else { off_knob };
+
+        let fill = lerp_color(card_bg, lerp_color(off_fill, on_fill, pos), alpha);
+        let stroke = lerp_color(card_bg, lerp_color(off_stroke, on_fill, pos), alpha);
+        let knob_c = lerp_color(card_bg, lerp_color(off_knob_c, knob_on, pos), alpha);
+
         with_double_buffer(hdc, rc, |mem_dc, local_rc| {
             let bg_brush = CreateSolidBrush(card_bg);
             FillRect(mem_dc, &local_rc, bg_brush);
             DeleteObject(bg_brush as HGDIOBJ);
 
-            let sw_w = (40.0 * k).round() as i32;
-            let sw_h = (20.0 * k).round() as i32;
-            let sw_right = local_rc.right - (2.0 * k).round() as i32;
+            // WinUI 3 几何（100% DPI）：轨道 40×20 胶囊，滑块直径 12，内边距 4
+            let sw_w = 40.0 * kf;
+            let sw_h = 20.0 * kf;
+            let sw_right = local_rc.right as f32 - 2.0 * kf;
             let sw_left = sw_right - sw_w;
-            let sw_top = local_rc.top + (local_rc.bottom - local_rc.top - sw_h) / 2;
-            let sw_rc = RECT {
-                left: sw_left,
-                top: sw_top,
-                right: sw_right,
-                bottom: sw_top + sw_h,
-            };
+            let sw_top = local_rc.top as f32
+                + (local_rc.bottom as f32 - local_rc.top as f32 - sw_h) * 0.5;
 
-            let accent = if dark { ACCENT_DARK } else { ACCENT_LIGHT };
-            let track_off = if dark {
-                TOGGLE_OFF_TRACK_DARK
-            } else {
-                TOGGLE_OFF_TRACK_LIGHT
-            };
-            let off_fill = if hot {
-                if dark { 0x003D3D3D } else { 0x00EBEBEB }
-            } else {
-                card_bg
-            };
-
-            let fill = lerp_color(card_bg, lerp_color(off_fill, accent, pos), alpha);
-            let border = lerp_color(card_bg, lerp_color(track_off, accent, pos), alpha);
-            draw_rounded_card(mem_dc, sw_rc, sw_h, fill, border);
-
-            let pad = (3.0 * k).round() as i32;
-            let knob_d = sw_h - pad * 2;
-            let min_x = sw_rc.left + pad;
-            let max_x = sw_rc.right - pad - knob_d;
-            let knob_x = min_x + ((max_x - min_x) as f32 * pos).round() as i32;
-            let knob_y = sw_rc.top + pad;
-
-            // WinUI 3 按压时滑块横向微拉伸
-            let stretch = if pressed { (3.0 * k).round() as i32 } else { 0 };
-            let knob_left = if pos > 0.5 { knob_x - stretch } else { knob_x };
-            let knob_right = knob_x + knob_d + if pos <= 0.5 { stretch } else { 0 };
-
-            let knob_on = if dark { 0x00000000 } else { 0x00FFFFFF };
-            let knob_c = lerp_color(card_bg, lerp_color(track_off, knob_on, pos), alpha);
-            let k_brush = CreateSolidBrush(knob_c);
-            let k_pen = CreatePen(PS_SOLID as i32, 1, knob_c);
-            let ob = SelectObject(mem_dc, k_brush as HGDIOBJ);
-            let op = SelectObject(mem_dc, k_pen as HGDIOBJ);
-            if stretch > 0 {
-                RoundRect(
-                    mem_dc,
-                    knob_left,
-                    knob_y,
-                    knob_right,
-                    knob_y + knob_d,
-                    knob_d,
-                    knob_d,
+            if let Some(canvas) = gp::Canvas::new(mem_dc) {
+                let radius = sw_h * 0.5;
+                canvas.fill_round_rect(sw_left, sw_top, sw_w, sw_h, radius, fill);
+                let stroke_w = (1.0 * kf).max(1.0);
+                // 描边路径内缩半个线宽，使描边外沿与填充区域对齐
+                canvas.stroke_round_rect(
+                    sw_left + stroke_w * 0.5,
+                    sw_top + stroke_w * 0.5,
+                    sw_w - stroke_w,
+                    sw_h - stroke_w,
+                    (sw_h - stroke_w) * 0.5,
+                    stroke_w,
+                    stroke,
                 );
-            } else {
-                Ellipse(mem_dc, knob_x, knob_y, knob_x + knob_d, knob_y + knob_d);
+
+                let pad = 4.0 * kf;
+                let knob_d = sw_h - pad * 2.0;
+                let travel = sw_w - pad * 2.0 - knob_d;
+                let knob_x = sw_left + pad + travel * pos;
+                let knob_y = sw_top + pad;
+
+                // WinUI 3 按压时滑块横向微拉伸
+                let stretch = if pressed { 3.0 * kf } else { 0.0 };
+                let (knob_l, knob_r) = if pos > 0.5 {
+                    (knob_x - stretch, knob_x + knob_d)
+                } else {
+                    (knob_x, knob_x + knob_d + stretch)
+                };
+                if stretch > 0.0 {
+                    canvas.fill_round_rect(
+                        knob_l,
+                        knob_y,
+                        knob_r - knob_l,
+                        knob_d,
+                        knob_d * 0.5,
+                        knob_c,
+                    );
+                } else {
+                    canvas.fill_ellipse(knob_x, knob_y, knob_d, knob_d, knob_c);
+                }
             }
-            SelectObject(mem_dc, ob);
-            SelectObject(mem_dc, op);
-            DeleteObject(k_brush as HGDIOBJ);
-            DeleteObject(k_pen as HGDIOBJ);
 
             if n > 0 {
                 let old_font = SelectObject(mem_dc, ui_font(k) as HGDIOBJ);
@@ -630,7 +867,7 @@ pub unsafe fn draw_owner_toggle(dis: &DRAWITEMSTRUCT) -> LRESULT {
                 let mut tr = RECT {
                     left: local_rc.left,
                     top: local_rc.top,
-                    right: sw_left - (10.0 * k).round() as i32,
+                    right: (sw_left - 10.0 * kf).round() as i32,
                     bottom: local_rc.bottom,
                 };
                 DrawTextW(mem_dc, buf.as_ptr(), n as i32, &mut tr, 0x0024);
