@@ -3,7 +3,7 @@
   <assemblyIdentity version="1.0.0.0" processorArchitecture="*" name="WinThemeAuto" type="win32"/>
   <description>WinTheme Auto</description>
 
-  <!-- 启用 ComCtl32 v6 视觉样式：让按钮/输入框呈现现代扁平风格 -->
+  <!-- Enable ComCtl32 v6 Visual Style: Give buttons and text boxes a modern, flat design -->
   <dependency>
     <dependentAssembly>
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0"
@@ -11,7 +11,7 @@
     </dependentAssembly>
   </dependency>
 
-  <!-- 高 DPI 感知：PerMonitorV2，防止高分屏下位图拉伸导致模糊 -->
+  <!-- High DPI Awareness: PerMonitorV2, prevents blurring caused by bitmap stretching on high-resolution screens -->
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
       <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
@@ -20,7 +20,7 @@
     </windowsSettings>
   </application>
 
-  <!-- 支持 Windows 10/11 -->
+  <!-- Support Windows 10/11 -->
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>

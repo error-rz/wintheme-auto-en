@@ -13,7 +13,7 @@ use crate::state::{APP_STATE, SUB_ANIM_ACTIVE, SUB_ANIM_FRAME, SUB_ANIM_FRAMES, 
 use crate::theme::{self, Theme};
 use crate::win32::{dpi_scale_for_system, dpi_scale_for_window, widestring};
 
-// ---- Fluent Design 调色板（COLORREF: 0x00BBGGRR）----
+// ---- Fluent Design Color Palette（COLORREF: 0x00BBGGRR）----
 const BG_LIGHT: u32 = 0x00F3F3F3;
 const BG_DARK: u32 = 0x00202020;
 
@@ -146,7 +146,7 @@ pub unsafe fn invalidate_theme_brushes() {
     }
 }
 
-// ---- 字体缓存 ----
+// ---- Font Cache ----
 static UI_FONT: OnceLock<usize> = OnceLock::new();
 static TITLE_FONT: OnceLock<usize> = OnceLock::new();
 static MENU_FONT: OnceLock<usize> = OnceLock::new();
@@ -188,7 +188,7 @@ pub fn menu_font() -> HFONT {
     })) as HFONT
 }
 
-/// 在指定矩形内绘制 Win11 风格的圆角卡片（填充 + 1px 描边）。
+/// Draw a Windows 11-style rounded-corner card (filled with a 1px stroke) within the specified rectangle.
 pub unsafe fn draw_rounded_card(hdc: HDC, r: RECT, radius: i32, fill: u32, border: u32) {
     unsafe {
         let brush = CreateSolidBrush(fill);
@@ -213,7 +213,7 @@ fn lerp_color(a: u32, b: u32, t: f32) -> u32 {
     mix(0) | mix(8) | mix(16)
 }
 
-// ---- GDI+ 抗锯齿矢量绘制（用于开关等需要平滑边缘的形状）----
+// ---- GDI+ Anti-aliased vector drawing (for shapes such as switches that require smooth edges)----
 mod gp {
     use std::ffi::c_void;
     use std::ptr;
@@ -305,7 +305,7 @@ mod gp {
             }
             let r = radius.clamp(0.0, w.min(h) * 0.5);
             let d = r * 2.0;
-            // 四段 90° 圆弧顺时针拼接，GdipAddPathArc 会自动补齐连接直线
+            // When four 90° arcs are joined clockwise, GdipAddPathArc automatically fills in the connecting straight lines.
             GdipAddPathArc(path, x, y, d, d, 180.0, 90.0);
             GdipAddPathArc(path, x + w - d, y, d, d, 270.0, 90.0);
             GdipAddPathArc(path, x + w - d, y + h - d, d, d, 0.0, 90.0);
@@ -402,7 +402,7 @@ mod gp {
     }
 }
 
-// ---- WinUI 3 风格平滑动画状态（16ms / 60fps，ease-out cubic）----
+// ---- WinUI 3 Smooth animation style (16 ms / 60fps，ease-out cubic）----
 #[derive(Clone, Copy)]
 struct AnimTrack {
     id: u32,
@@ -508,7 +508,7 @@ pub fn trigger_mode_anims(mode: &str) {
     trigger_anim(gui::ID_BTN_MODE_OFF, mode == "off");
 }
 
-/// 推进一帧动画，返回需要重绘的控件 ID 及是否还有动画未结束。
+/// Advances the animation by one frame, returns the IDs of the controls that need to be redrawn, and indicates whether any animations are still in progress.
 pub fn step_ui_anims() -> (Vec<u32>, bool) {
     let mut g = ANIM_TRACKS.lock().unwrap();
     let mut dirty = Vec::new();
@@ -539,7 +539,7 @@ fn anim_value(id: u32, fallback: f32) -> f32 {
         .unwrap_or(fallback)
 }
 
-/// 内存双缓冲绘制辅助：消除动画重绘时的闪烁。
+/// In-Memory Double-Buffering Rendering Support: Eliminates flickering during animation redraws.
 unsafe fn with_double_buffer<F: FnOnce(HDC, RECT)>(hdc: HDC, rc: RECT, draw: F) {
     let w = (rc.right - rc.left).max(1);
     let h = (rc.bottom - rc.top).max(1);
@@ -688,7 +688,7 @@ pub unsafe fn draw_owner_button(lparam: LPARAM, inside_card: bool) -> LRESULT {
 
             let mut btn_rc = local_rc;
             if pressed && !disabled {
-                // WinUI 3 按压微缩反馈
+                // WinUI 3 Pressure-Sensitive Feedback
                 btn_rc.left += 1;
                 btn_rc.top += 1;
                 btn_rc.right -= 1;
@@ -720,7 +720,7 @@ pub unsafe fn draw_owner_button(lparam: LPARAM, inside_card: bool) -> LRESULT {
     1
 }
 
-/// 绘制现代 Win11 Toggle Switch（双缓冲 + 滑块平移动画 + 颜色渐变）。
+/// Creating a Modern Windows 11 Toggle Switch (Double Buffering + Slider Translation Animation + Color Gradient).
 pub unsafe fn draw_owner_toggle(dis: &DRAWITEMSTRUCT) -> LRESULT {
     unsafe {
         use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowTextW;
@@ -746,7 +746,7 @@ pub unsafe fn draw_owner_toggle(dis: &DRAWITEMSTRUCT) -> LRESULT {
         let mut buf = [0u16; 128];
         let n = GetWindowTextW(dis.hwndItem, buf.as_mut_ptr(), buf.len() as i32) as usize;
 
-        // WinUI 3 配色：浅色/深色分别取 Fluent 调色板
+        // WinUI 3 Color Scheme: Light and dark colors are taken from the Fluent palette, respectively
         let accent = if dark { ACCENT_DARK } else { ACCENT_LIGHT };
         let accent_hover = if dark { ACCENT_DARK_HOVER } else { ACCENT_LIGHT_HOVER };
         let accent_press = if dark { ACCENT_DARK_PRESS } else { ACCENT_LIGHT_PRESS };
@@ -802,7 +802,7 @@ pub unsafe fn draw_owner_toggle(dis: &DRAWITEMSTRUCT) -> LRESULT {
             FillRect(mem_dc, &local_rc, bg_brush);
             DeleteObject(bg_brush as HGDIOBJ);
 
-            // WinUI 3 几何（100% DPI）：轨道 40×20 胶囊，滑块直径 12，内边距 4
+            // WinUI 3 Geometry (100% DPI): 40×20 capsule rail, slider diameter 12, inner margin 4
             let sw_w = 40.0 * kf;
             let sw_h = 20.0 * kf;
             let sw_right = local_rc.right as f32 - 2.0 * kf;
@@ -814,7 +814,7 @@ pub unsafe fn draw_owner_toggle(dis: &DRAWITEMSTRUCT) -> LRESULT {
                 let radius = sw_h * 0.5;
                 canvas.fill_round_rect(sw_left, sw_top, sw_w, sw_h, radius, fill);
                 let stroke_w = (1.0 * kf).max(1.0);
-                // 描边路径内缩半个线宽，使描边外沿与填充区域对齐
+                // Indent the stroke path by half the line width so that the outer edge of the stroke aligns with the fill area.
                 canvas.stroke_round_rect(
                     sw_left + stroke_w * 0.5,
                     sw_top + stroke_w * 0.5,
@@ -831,7 +831,7 @@ pub unsafe fn draw_owner_toggle(dis: &DRAWITEMSTRUCT) -> LRESULT {
                 let knob_x = sw_left + pad + travel * pos;
                 let knob_y = sw_top + pad;
 
-                // WinUI 3 按压时滑块横向微拉伸
+                // WinUI 3 The slider stretches slightly sideways when pressed.
                 let stretch = if pressed { 3.0 * kf } else { 0.0 };
                 let (knob_l, knob_r) = if pos > 0.5 {
                     (knob_x - stretch, knob_x + knob_d)

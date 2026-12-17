@@ -18,7 +18,7 @@ use crate::win32::{dpi_scale_for_window, widestring};
 pub const BASE_W: i32 = 540;
 pub const BASE_H: i32 = 620;
 
-// ---- 控件 ID ----
+// ---- Controls ID ----
 pub const ID_LBL_ICON: u32 = 200;
 pub const ID_LBL_THEME: u32 = 201;
 pub const ID_LBL_MODE: u32 = 202;
@@ -96,7 +96,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
     let inner_mx = card_mx + s(18);
     let inner_w = card_w - s(36);
 
-    // ---- Card 1: 状态摘要卡 (y: 14 .. 108) ----
+    // ---- Card 1: Status Summary Card (y: 14 .. 108) ----
     let icon_sz = s(48);
     unsafe {
         make_static(
@@ -122,7 +122,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(30),
             inner_w - icon_sz - toggle_w - s(28),
             s(32),
-            "当前：--",
+            "Current:--",
         );
         make_static(
             parent,
@@ -133,7 +133,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(66),
             inner_w - icon_sz - toggle_w - s(28),
             s(24),
-            "模式：--",
+            "Mode:--",
         );
         make_button(
             parent,
@@ -143,10 +143,10 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(43),
             toggle_w,
             toggle_h,
-            "立即切换",
+            "Switch Now",
         );
 
-        // ---- Card 2: 模式与时间卡 (y: 120 .. 310) ----
+        // ---- Card 2: Mode and time cards (y: 120 .. 310) ----
         let pill_gap = s(10);
         let pill_w = (inner_w - pill_gap * 2) / 3;
         let pill_h = s(34);
@@ -159,7 +159,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             pill_y,
             pill_w,
             pill_h,
-            "跟随日出日落",
+            "Follow the sunrise and sunset",
         );
         make_button(
             parent,
@@ -169,7 +169,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             pill_y,
             pill_w,
             pill_h,
-            "定时切换",
+            "Scheduled switching",
         );
         make_button(
             parent,
@@ -179,7 +179,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             pill_y,
             pill_w,
             pill_h,
-            "暂停手动",
+            "Pause manual",
         );
 
         let loc_btn_w = s(112);
@@ -192,7 +192,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(186),
             inner_w - loc_btn_w - s(10),
             s(24),
-            "位置：--",
+            "Location:--",
         );
         let loc_btn = make_button(
             parent,
@@ -202,7 +202,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(182),
             loc_btn_w,
             s(30),
-            "打开位置设置",
+            "Open location settings",
         );
         if !loc_btn.is_null() {
             ShowWindow(loc_btn, SW_HIDE);
@@ -217,7 +217,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(218),
             inner_w,
             s(24),
-            "下一动作：--",
+            "Next action:--",
         );
 
         let row_y = s(258);
@@ -234,7 +234,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             row_y,
             lbl_w,
             s(30),
-            "浅色：",
+            "Light color:",
         );
         make_edit(
             parent,
@@ -255,7 +255,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             row_y,
             lbl_w,
             s(30),
-            "深色：",
+            "Dark color:",
         );
         make_edit(
             parent,
@@ -275,10 +275,10 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             row_y,
             save_w,
             s(30),
-            "保存时间",
+            "save time",
         );
 
-        // ---- Card 3: 偏好设置开关卡 (y: 322 .. 486) ----
+        // ---- Card 3: Preference Settings Switch Card (y: 322 .. 486) ----
         let sw_h = s(34);
         make_toggle(
             parent,
@@ -288,7 +288,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(336),
             inner_w,
             sw_h,
-            "开机自动启动",
+            "Start automatically at boot",
         );
         let sub_h = make_toggle(
             parent,
@@ -298,7 +298,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(372),
             inner_w - s(18),
             sw_h,
-            "开机时只在托盘后台运行",
+            "Only runs in the tray background when booting",
         );
         if !sub_h.is_null() {
             let auto_on = APP_STATE
@@ -316,7 +316,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(408),
             inner_w,
             sw_h,
-            "深色时同步开启夜间模式（Night Light）",
+            "Turn on night mode simultaneously when dark（Night Light）",
         );
         make_toggle(
             parent,
@@ -326,10 +326,10 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(444),
             inner_w,
             sw_h,
-            "切换主题时发送系统通知",
+            "Send system notification when switching themes",
         );
 
-        // ---- 底部提示与操作栏 (y: 498 .. 580) ----
+        // ---- Bottom tips and action bar (y: 498 .. 580) ----
         make_static(
             parent,
             hinst,
@@ -339,7 +339,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(498),
             card_w,
             s(22),
-            "提示：右键系统托盘图标可快速切换",
+            "Tip: Right-click the system tray icon to quickly switch",
         );
 
         let bar_y = s(530);
@@ -347,11 +347,11 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
         let gap = s(8);
         let btn_w = (card_w - gap * 4) / 5;
         let labels = [
-            (ID_BTN_CHECK, "刷新"),
-            (ID_BTN_OPEN_CFG, "配置文件"),
-            (ID_BTN_ABOUT, "关于"),
-            (ID_BTN_HIDE, "隐藏"),
-            (ID_BTN_EXIT, "退出"),
+            (ID_BTN_CHECK, "refresh"),
+            (ID_BTN_OPEN_CFG, "Configuration file"),
+            (ID_BTN_ABOUT, "About"),
+            (ID_BTN_HIDE, "Hide"),
+            (ID_BTN_EXIT, "Exit"),
         ];
         for (idx, (id, text)) in labels.into_iter().enumerate() {
             make_button(
@@ -540,11 +540,11 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
     unsafe {
         let cur_theme = theme::get_theme().unwrap_or(Theme::Light);
         let theme_text = match cur_theme {
-            Theme::Light => "浅色模式",
-            Theme::Dark => "深色模式",
+            Theme::Light => "Light mode",
+            Theme::Dark => "Dark mode",
         };
         if let Some(h) = hwnd_opt(hwnd, ID_LBL_THEME) {
-            SetWindowTextW(h, widestring(&format!("当前：{theme_text}")).as_ptr());
+            SetWindowTextW(h, widestring(&format!("Current: {theme_text}")).as_ptr());
         }
 
         if let Some(icon_h) = hwnd_opt(hwnd, ID_LBL_ICON) {
@@ -559,15 +559,15 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
             let line = match mode.as_str() {
                 "sun" => match sun_cache {
                     Some(s) => format!(
-                        "跟随日出日落 · 日出 {} · 日落 {}",
+                        "Follow sunrise/sunset · Sunrise {} · Sunset {}",
                         fmt_hm(s.sunrise),
                         fmt_hm(s.sunset)
                     ),
-                    None => "跟随日出日落（正在计算...）".into(),
+                    None => "Follow sunrise/sunset (calculating...)".into(),
                 },
-                "schedule" => format!("定时切换 · 浅色 {} · 深色 {}", cfg.light_time, cfg.dark_time),
-                "off" => "已暂停自动切换（手动控制）".into(),
-                other => format!("模式：{other}"),
+                "schedule" => format!("Scheduled switching · Light {} · Dark {}", cfg.light_time, cfg.dark_time),
+                "off" => "Paused automatic switching (manual control)".into(),
+                other => format!("Mode: {other}"),
             };
             SetWindowTextW(h, widestring(&line).as_ptr());
         }
@@ -576,19 +576,19 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
             let loc_line = match coords {
                 Some((lat, lon)) => {
                     let src = match coords_source {
-                        CoordsSource::Config => "手动配置",
-                        CoordsSource::System => "系统位置",
-                        CoordsSource::CachedFile => "上次缓存",
-                        CoordsSource::None => "未知",
+                        CoordsSource::Config => "Manual configuration",
+                        CoordsSource::System => "System location",
+                        CoordsSource::CachedFile => "Previous cache",
+                        CoordsSource::None => "Unknown",
                     };
-                    format!("位置：{lat:.2}°, {lon:.2}°（{src}）")
+                    format!("Location: {lat:.2}°, {lon:.2}°（{src}）")
                 }
                 None => match location_status.as_deref() {
-                    Some("Disabled") => "位置：系统位置权限未开启".into(),
-                    Some("NotAvailable") => "位置：定位服务不可用，可在 config.toml 手动填写".into(),
-                    Some(_) => "位置：获取失败，请点右侧「刷新」重试".into(),
-                    None if fetching_coords => "位置：正在获取系统位置...".into(),
-                    None => "位置：尚未获取".into(),
+                    Some("Disabled") => "Location: System location permissions not enabled".into(),
+                    Some("NotAvailable") => "Location: Location service unavailable, can be filled manually in config.toml".into(),
+                    Some(_) => "Location: Failed to fetch, please click the refresh button on the right to try again".into(),
+                    None if fetching_coords => "Location: Fetching system location...".into(),
+                    None => "Location: Not yet fetched".into(),
                 },
             };
             SetWindowTextW(h, widestring(&loc_line).as_ptr());
@@ -604,11 +604,11 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
             let next_line = match mode.as_str() {
                 "sun" => match sun_cache {
                     Some(s) => next_action_sun(now, &s),
-                    None => "下一动作：等待位置信息后计算".into(),
+                    None => "Next action: Waiting for location information".into(),
                 },
                 "schedule" => next_action_sched(now, &cfg.light_time, &cfg.dark_time),
-                "off" => "下一动作：已暂停（仅手动切换）".into(),
-                _ => "下一动作：--".into(),
+                "off" => "Next action: Paused (manual switching only)".into(),
+                _ => "Next action: --".into(),
             };
             SetWindowTextW(h, widestring(&next_line).as_ptr());
         }
@@ -630,7 +630,7 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
             SetWindowTextW(
                 h,
                 widestring(&format!(
-                    "每 {} 秒检查一次 · 右键系统托盘图标可快速切换",
+                    "Check every {} seconds · Right-click system tray icon for quick switching",
                     cfg.check_interval_secs
                 ))
                 .as_ptr(),
@@ -658,40 +658,40 @@ fn fmt_hm(h: f64) -> String {
 fn next_action_sun(now: NaiveTime, st: &sun::SunTimes) -> String {
     let nh = now.hour() as f64 + now.minute() as f64 / 60.0;
     if st.always_light {
-        return "下一动作：极昼（一直浅色）".into();
+        return "Next action: Polar day (always light)".into();
     }
     if st.always_dark {
-        return "下一动作：极夜（一直深色）".into();
+        return "Next action: Polar night (always dark)".into();
     }
     if nh < st.sunrise {
-        format!("下一动作：{} 切到浅色", fmt_hm(st.sunrise))
+        format!("Next action: {} switch to light", fmt_hm(st.sunrise))
     } else if nh < st.sunset {
-        format!("下一动作：{} 切到深色", fmt_hm(st.sunset))
+        format!("Next action: {} switch to dark", fmt_hm(st.sunset))
     } else {
-        format!("下一动作：明天 {} 切到浅色", fmt_hm(st.sunrise))
+        format!("Next action: Tomorrow {} switch to light", fmt_hm(st.sunrise))
     }
 }
 
 fn next_action_sched(now: NaiveTime, light_s: &str, dark_s: &str) -> String {
     let Ok(lt) = crate::state::parse_hm(light_s) else {
-        return "下一动作：请检查时间格式".into();
+        return "Next action: Please check time format".into();
     };
     let Ok(dt) = crate::state::parse_hm(dark_s) else {
-        return "下一动作：请检查时间格式".into();
+        return "Next action: Please check time format".into();
     };
     if lt <= dt {
         if now < lt {
-            format!("下一动作：{light_s} 切到浅色")
+            format!("Next action: {light_s} switch to light")
         } else if now < dt {
-            format!("下一动作：{dark_s} 切到深色")
+            format!("Next action: {dark_s} switch to dark")
         } else {
-            format!("下一动作：明天 {light_s} 切到浅色")
+            format!("Next action: Tomorrow {light_s} switch to light")
         }
     } else if now < dt {
-        format!("下一动作：{dark_s} 切到深色")
+        format!("Next action: {dark_s} switch to dark")
     } else if now < lt {
-        format!("下一动作：{light_s} 切到浅色")
+        format!("Next action: {light_s} switch to light")
     } else {
-        format!("下一动作：明天 {dark_s} 切到深色")
+        format!("Next action: Tomorrow {dark_s} switch to dark")
     }
 }

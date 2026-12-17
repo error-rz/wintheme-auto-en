@@ -83,7 +83,7 @@ fn main() -> anyhow::Result<()> {
                 SetForegroundWindow(existing);
             } else {
                 let msg = widestring(
-                    "WinTheme Auto 已在运行，请勿重复打开。\n如需重启，请先从系统托盘退出旧实例。",
+                    "WinTheme Auto is already running. Please do not open it again.\nIf you need to restart it, please exit the old instance from the system tray.",
                 );
                 let cap = widestring("WinTheme Auto");
                 MessageBoxW(
@@ -131,7 +131,7 @@ fn main() -> anyhow::Result<()> {
     };
     APP_STATE
         .set(Arc::new(Mutex::new(state)))
-        .map_err(|_| anyhow!("APP_STATE 已初始化"))?;
+        .map_err(|_| anyhow!("APP_STATE Initialized"))?;
 
     IS_MAIN_WINDOW.store(!silent, Ordering::Relaxed);
     run_event_loop()
@@ -140,7 +140,7 @@ fn main() -> anyhow::Result<()> {
 fn run_headless() -> anyhow::Result<()> {
     loop {
         if let Err(e) = tick_unlocked() {
-            log(&format!("tick 错误: {e}"));
+            log(&format!("tick error: {e}"));
         }
         let secs = APP_STATE
             .get()
@@ -169,7 +169,7 @@ fn run_event_loop() -> anyhow::Result<()> {
         wc.hCursor = LoadCursorW(ptr::null_mut(), IDC_ARROW);
         wc.hbrBackground = win_brush();
         if RegisterClassW(&wc) == 0 {
-            log("RegisterClassW 失败");
+            log("RegisterClassW fail");
         }
 
         let k = dpi_scale_for_system();
@@ -199,7 +199,7 @@ fn run_event_loop() -> anyhow::Result<()> {
             ptr::null(),
         );
         if hwnd.is_null() {
-            log("创建窗口失败，回退到无托盘模式");
+            log("Create window failed, falling back to headless mode");
             return run_headless();
         }
         let mut msg: MSG = std::mem::zeroed();
@@ -239,7 +239,7 @@ unsafe fn show_or_toggle_main_window(hwnd: HWND) {
 
 unsafe fn run_tick_and_refresh(hwnd: HWND) {
     if let Err(e) = tick_unlocked() {
-        log(&format!("tick 错误: {e}"));
+        log(&format!("tick mistake: {e}"));
     }
     unsafe { refresh_ui(hwnd) };
 }
@@ -256,7 +256,7 @@ unsafe extern "system" fn wnd_proc(
             tray::add_tray_icon(hwnd);
             tray::update_tooltip(hwnd);
         }
-        log("检测到 Explorer 重启，已重新注册托盘图标");
+        log("Detected Explorer restart, re-registered tray icon");
         return 0;
     }
 
@@ -280,7 +280,7 @@ unsafe extern "system" fn wnd_proc(
                 apply_app_icon(hwnd);
 
                 if let Err(e) = tick_unlocked() {
-                    log(&format!("tick 错误: {e}"));
+                    log(&format!("tick mistake: {e}"));
                 }
                 apply_titlebar_and_corners(hwnd, is_dark());
                 invalidate_theme_brushes();
@@ -355,14 +355,14 @@ unsafe extern "system" fn wnd_proc(
                 run_tick_and_refresh(hwnd);
                 0
             }
-            // 睡眠/休眠唤醒（PBT_APMRESUMEAUTOMATIC = 0x12）与系统时间变更（WM_TIMECHANGE = 0x1E）
+            // Sleep/hibernation wake-up (PBT_APMRESUMEAUTOMATIC = 0x12) and system time change (WM_TIMECHANGE = 0x1E)
             0x0218 /* WM_POWERBROADCAST */ if wparam == 0x0012 || wparam == 0x0007 => {
-                log("检测到系统休眠唤醒，立即检查主题");
+                log("Detected system sleep wake-up, checking theme immediately");
                 run_tick_and_refresh(hwnd);
                 0
             }
             0x001E /* WM_TIMECHANGE */ => {
-                log("检测到系统时间/时区变化，立即检查主题");
+                log("Detected system time/zone change, checking theme immediately");
                 run_tick_and_refresh(hwnd);
                 0
             }
@@ -452,7 +452,7 @@ unsafe extern "system" fn wnd_proc(
                     gui::ID_BTN_OPEN_CFG => tray::handle_menu_cmd(hwnd, tray::ID_CONFIG),
                     gui::ID_BTN_HIDE => {
                         ShowWindow(hwnd, SW_HIDE);
-                        log("主窗口已隐藏到托盘");
+                        log("Main window hidden to tray");
                     }
                     gui::ID_BTN_EXIT => exit_cleanly(hwnd),
                     gui::ID_BTN_SAVE_TIME => {
@@ -482,7 +482,7 @@ unsafe extern "system" fn wnd_proc(
             }
             WM_CLOSE => {
                 ShowWindow(hwnd, SW_HIDE);
-                log("主窗口已隐藏到托盘(关闭窗口 = 隐藏，并未退出)");
+                log("Main window hidden to tray (closing window = hiding, not exiting)");
                 0
             }
             WM_DESTROY => {
@@ -513,7 +513,7 @@ unsafe fn switch_mode(hwnd: HWND, new_mode: &str) {
         st.cfg.mode = new_mode.into();
         st.manual_desired = None;
         let _ = config::save(&st.cfg);
-        log(&format!("模式 -> {new_mode}"));
+        log(&format!("Mode -> {new_mode}"));
     }
     let _ = tick_unlocked();
     trigger_mode_anims(new_mode);
@@ -575,13 +575,13 @@ unsafe fn save_schedule_time_from_edits(hwnd: HWND) {
         let n1 = GetWindowTextW(light_h, buf1.as_mut_ptr(), 16);
         let n2 = GetWindowTextW(dark_h, buf2.as_mut_ptr(), 16);
         if n1 == 0 || n2 == 0 {
-            log("时间保存失败：读取编辑框内容为空");
+            log("Time save failed: Edit box content is empty");
             return;
         }
         let s1 = normalize_hm_input(&String::from_utf16_lossy(&buf1[..n1 as usize]));
         let s2 = normalize_hm_input(&String::from_utf16_lossy(&buf2[..n2 as usize]));
         if parse_hm(&s1).is_err() || parse_hm(&s2).is_err() {
-            log(&format!("时间格式无效: 浅色='{s1}' 深色='{s2}'"));
+            log(&format!("Invalid time format: Light='{s1}' Dark='{s2}'"));
             return;
         }
         if let Some(s) = APP_STATE.get() {
@@ -591,7 +591,7 @@ unsafe fn save_schedule_time_from_edits(hwnd: HWND) {
             let _ = config::save(&st.cfg);
         }
         let _ = tick_unlocked();
-        log(&format!("定时已更新: 浅色={s1} 深色={s2}"));
+        log(&format!("Timer updated: Light={s1} Dark={s2}"));
     }
 }
 
@@ -604,7 +604,7 @@ fn on_autostart_clicked() {
         config::uninstall_startup().map_err(Into::into)
     };
     if let Err(e) = res {
-        log(&format!("开机自启切换失败: {e}"));
+        log(&format!("Autostart toggle failed: {e}"));
         return;
     }
     if let Some(s) = APP_STATE.get() {
@@ -612,7 +612,7 @@ fn on_autostart_clicked() {
         st.cfg.auto_start = want;
         let _ = config::save(&st.cfg);
     }
-    log(&format!("开机自启 -> {}", if want { "开启" } else { "关闭" }));
+    log(&format!("Autostart -> {}", if want { "Enabled" } else { "Disabled" }));
 }
 
 fn on_start_minimized_clicked() {
@@ -628,8 +628,8 @@ fn on_start_minimized_clicked() {
         }
     }
     log(&format!(
-        "开机静默进托盘 -> {}",
-        if want { "开启" } else { "关闭" }
+        "Start minimized -> {}",
+        if want { "Enabled" } else { "Disabled" }
     ));
 }
 
@@ -642,8 +642,8 @@ fn on_night_light_clicked() {
     }
     let _ = nightlight::set_enabled(want && is_dark());
     log(&format!(
-        "同步夜间模式 -> {}",
-        if want { "开启" } else { "关闭" }
+        "Synchronize night mode -> {}",
+        if want { "Enabled" } else { "Disabled" }
     ));
 }
 
@@ -654,5 +654,5 @@ fn on_notifications_clicked() {
         st.cfg.notifications = want;
         let _ = config::save(&st.cfg);
     }
-    log(&format!("切换通知 -> {}", if want { "开启" } else { "关闭" }));
+    log(&format!("Notifications -> {}", if want { "Enabled" } else { "Disabled" }));
 }

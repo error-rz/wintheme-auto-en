@@ -5,32 +5,32 @@ use std::path::PathBuf;
 use winreg::enums::*;
 use winreg::RegKey;
 
-/// 程序配置（TOML）。所有字段都有默认值，缺省项会自动用默认值补齐。
+/// Program configuration (TOML). All fields have default values, and default items are automatically filled in with the default values.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    /// 切换模式："sun"(跟随日出日落) / "schedule"(定时) / "off"(暂停，仅托盘手动控制)
+    /// Switch mode: "sun" (follow the sunrise and sunset) /"schedule" (timing) /"off" (pause, only manual control of the tray)
     pub mode: String,
-    /// 纬度（-90~90）。省略该键时自动通过系统位置 API / IP 获取。
+///Latitude (-90~90). Automatically obtained via the system location API/IP when this key is omitted.
     pub latitude: Option<f64>,
-    /// 经度（-180~180）。省略该键时自动通过系统位置 API / IP 获取。
+    /// Longitude (-180~180). Automatically obtained via the system location API/IP when this key is omitted.
     pub longitude: Option<f64>,
-    /// 定时模式：浅色时刻（24 小时制 "HH:MM"）
+    /// Schedule mode: Light time (24-hour format "HH:MM")
     pub light_time: String,
-    /// 定时模式：深色时刻（24 小时制 "HH:MM"）
+    /// Schedule mode: Dark time (24-hour format "HH:MM")
     pub dark_time: String,
-    /// 检查间隔（秒），到点后判断是否该切换主题
+    /// Check interval (seconds), whether to switch theme after the time comes
     pub check_interval_secs: u64,
-    /// 是否写入开机启动注册表
+    /// Whether to write to startup registry
     pub auto_start: bool,
-    /// 开机自启时是否静默启动（不弹主窗口，只在托盘里常驻）。
-    /// 用户双击 exe 时不受此字段影响，总是显示主窗口。
+    /// Whether to start minimized when booting (not pop up main window, only reside in tray).
+    /// User double-clicking the exe is not affected by this field, always showing the main window.
     pub start_minimized: bool,
-    /// 是否显示系统托盘图标与菜单
+    /// Whether to display system tray icon and menu
     pub tray: bool,
-    /// 切深色主题时连带开启系统夜间模式（Night Light），切浅色时关闭
+    /// When switching to dark theme, also enable system night mode (Night Light), and disable when switching to light theme
     pub night_light: bool,
-    /// 切换主题时是否弹出 Windows 原生通知
+    /// Whether to show Windows native notifications when switching themes
     pub notifications: bool,
 }
 
@@ -44,8 +44,8 @@ impl Default for Config {
             dark_time: "19:00".into(),
             check_interval_secs: 60,
             auto_start: true,
-            // 默认开机自启时进托盘（避免每次登录都弹窗打扰）。
-            // 用户需要开机就看到主窗口时，可在主窗口的「开机自启」下方关掉。
+            // By default, the system will enter the tray when it boots up (to avoid disturbing pop-ups every time you log in).
+            // If the user needs to see the main window when the computer is turned on, he can turn it off under "Auto-start at startup" in the main window.
             start_minimized: true,
             tray: true,
             night_light: false,
@@ -54,11 +54,11 @@ impl Default for Config {
     }
 }
 
-/// 配置所在目录：`<exe 所在目录>\wintheme-auto\`
+///Configuration directory: `<exe directory>\wintheme-auto\`
 ///
-/// 放在 exe 旁边而不是 `%APPDATA%`，是为了让程序"绿色化"——把整个目录拷到
-/// 任何地方都能直接跑（USB 盘、D:\portable\、测试 vm 等），日志/配置跟着走，
-/// 不污染系统目录，也不会在多用户系统里和其他用户互相覆盖。
+///Put it next to exe instead of `%APPDATA%` to make the program "green" -copy the entire directory to
+///Can be run directly anywhere (USB disk, D:\portable\, test vm, etc.), and the logs/configurations will follow.
+///It will not pollute the system directory, nor will it overwrite each other with other users in a multi-user system.
 pub fn config_dir() -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
@@ -72,7 +72,7 @@ pub fn config_path() -> PathBuf {
     config_dir().join("config.toml")
 }
 
-/// 读取配置；若不存在则写入一份默认配置。
+/// Read the configuration; if it does not exist, write a default configuration.
 pub fn load() -> Result<Config> {
     let p = config_path();
     if p.exists() {
@@ -95,18 +95,18 @@ pub fn save(cfg: &Config) -> Result<()> {
     Ok(())
 }
 
-/// 写入开机启动（当前用户登录时运行）。使用 HKCU\...\Run，无需管理员权限。
+///Write to boot (run when the current user logs in). Use HKCU\...\Run, no administrator privileges required.
 ///
-/// `silent = true` 时在注册表项里加 `--silent` 参数，程序识别后会跳过主窗口
-/// 创建，只在系统托盘里常驻（适合"我只想让它后台跑、不想每次登录都看到窗"）。
-/// `silent = false` 时开机自启会弹主窗口（与用户手动双击行为一致）。
+///When `silent = true`, add the `--silent` parameter to the registry key, and the program will skip the main window after recognition.
+///Created, only resident in the system tray (suitable for "I just want it to run in the background and don't want to see the window every time I log in").
+///When `silent = false`, the main window will pop up on startup (consistent with the user's manual double-click behavior).
 pub fn install_startup(exe_path: &str, silent: bool) -> io::Result<()> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let run = hkcu.open_subkey_with_flags(
         r"Software\Microsoft\Windows\CurrentVersion\Run",
         KEY_WRITE,
     )?;
-    // 路径加引号，兼容路径含空格。值整体要能正确解析：注册表 Run 项是命令行格式。
+    //The path must be enclosed in quotation marks, and the compatible path must contain spaces. The value as a whole must be parsed correctly: the registry Run key is in command line format.
     let value = if silent {
         format!("\"{}\" --silent", exe_path)
     } else {
@@ -116,7 +116,7 @@ pub fn install_startup(exe_path: &str, silent: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// 移除开机启动注册表项。
+/// Remove the startup registry key.
 pub fn uninstall_startup() -> io::Result<()> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     if let Ok(run) = hkcu.open_subkey_with_flags(

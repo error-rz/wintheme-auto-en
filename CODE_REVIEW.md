@@ -1,168 +1,168 @@
-# WinTheme Auto 代码审查报告
+#WinTheme Auto Code Review Report
 
-**审查日期**: 2026-08-27  
-**审查范围**: 全部源代码（src/*.rs, build.rs）  
-**审查结果**: ✅ 通过，发现并修复了 3 个小问题
-
----
-
-## 📋 审查摘要
-
-### 代码质量评估：优秀 ⭐⭐⭐⭐⭐
-
-这是一个高质量的 Rust + Win32 项目，展现了以下优点：
-
-1. **架构清晰**：模块职责分明（theme/config/gui/geo/sun/nightlight/notify）
-2. **错误处理完善**：统一使用 `anyhow::Result`，错误传播合理
-3. **注释详尽**：关键逻辑都有中文注释，Win32 API 的坑都有说明
-4. **兼容性优秀**：Win10/Win11 兼容性处理得当（如 DWMWA 值 19/20 回退）
-5. **性能优化**：合理使用缓存（字体、图标、日出日落、坐标）
-6. **安全性高**：动态加载未公开 API（`GetProcAddress`），避免旧系统加载失败
+**Review Date**: 2026-08-27
+**Scope of review**: All source code (src/*.rs, build.rs)
+**Review Results**: ✅ Passed, 3 minor issues found and fixed
 
 ---
 
-## 🔍 发现的问题及修复
+## 📋 Review summary
 
-### 1. 格式问题：语句应该换行
-**文件**: `src/gui.rs:688`  
-**严重性**: 低（可读性）
+### Code Quality Assessment: Excellent ⭐⭐⭐⭐⭐
 
-**问题代码**:
+This is a high-quality Rust + Win32 project that demonstrates the following benefits:
+
+1. **Clear architecture**: modules have clear responsibilities (theme/config/gui/geo/sun/nightlight/notify)
+2. **Improved error handling**: unified use of `anyhow::Result`, reasonable error propagation
+3. **Detailed comments**: The key logic has Chinese comments, and the pitfalls of the Win32 API are explained.
+4. **Excellent compatibility**: Win10/Win11 compatibility is handled properly (such as DWMWA value 19/20 fallback)
+5. **Performance Optimization**: Proper use of cache (fonts, icons, sunrise and sunset, coordinates)
+6. **High security**: Dynamically load undisclosed API (`GetProcAddress`) to avoid loading failure of old systems
+
+---
+
+## 🔍 Found issues and fixes
+
+### 1. Format problem: statements should be wrapped in new lines
+**File**: `src/gui.rs:688`
+**Severity**: Low (readability)
+
+**Question code**:
 ```rust
-let enable = mode == "schedule";    if light_h != 0 {
+let enable = mode == "schedule"; if light_h != 0 {
 ```
 
-**修复**:
+**Fix**:
 ```rust
 let enable = mode == "schedule";
 if light_h != 0 {
 ```
 
-**原因**: `if` 语句应该独立一行，提高可读性。
+**Reason**: The `if` statement should be on a separate line to improve readability.
 
 ---
 
-### 2. file:// URI 格式优化
-**文件**: `src/notify.rs:34`  
-**严重性**: 低（代码质量）
+### 2. file:// URI format optimization
+**File**: `src/notify.rs:34`
+**Severity**: Low (code quality)
 
-**问题代码**:
+**Question code**:
 ```rust
 format!("file:///{}", path.display().to_string().replace('\\', "/"))
 ```
 
-**修复**:
+**Fix**:
 ```rust
 let path_str = path.display().to_string().replace('\\', "/");
 format!("file:///{}", path_str)
 ```
 
-**原因**: 提取中间变量，避免链式调用过长，更清晰。
+**Reason**: Extract intermediate variables to avoid long chain calls and make them clearer.
 
 ---
 
-### 3. 冗余 unsafe 块
-**文件**: `src/main.rs:2005`  
-**严重性**: 低（代码质量）
+### 3. Redundant unsafe blocks
+**File**: `src/main.rs:2005`
+**Severity**: Low (code quality)
 
-**问题代码**:
+**Question code**:
 ```rust
 unsafe { DwmFlush() };
 ```
 
-**修复**:
+**Fix**:
 ```rust
 DwmFlush();
 ```
 
-**原因**: 外层函数已经是 `unsafe fn`，内部不需要再嵌套 `unsafe` 块。
+**Reason**: The outer function is already `unsafe fn`, and there is no need to nest `unsafe` blocks inside.
 
 ---
 
-## ✅ 代码亮点
+## ✅ Code Highlights
 
-### 1. Win32 API 兼容性处理
+### 1. Win32 API compatibility processing
 ```rust
 // src/main.rs:897-910
-// 标题栏深色：Win11 用值 20，Win10 用值 19（未公开）
+// Title bar dark: Win11 uses value 20, Win10 uses value 19 (undisclosed)
 let hr = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_11, attr, sz);
 if hr != 0 {
-    // Win10：用旧值 19 再试一次
+    // Win10: try again with old value 19
     let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_10, attr, sz);
 }
 ```
-**点评**: 优雅的降级处理，确保 Win10/Win11 都能正常工作。
+**Comments**: Elegant downgrade processing ensures that both Win10/Win11 can work normally.
 
 ---
 
-### 2. 单实例互斥锁
+### 2. Single instance mutex lock
 ```rust
 // src/main.rs:126-143
 unsafe {
     let mutex_name = widestring("Local\\WinThemeAuto-SingleInstance");
     let held = CreateMutexW(ptr::null(), 1, mutex_name.as_ptr());
     if std::io::Error::last_os_error().raw_os_error() == Some(183) {
-        // 已有实例在运行：弹窗提示后退出
+        // There is already an instance running: exit after pop-up prompt
         MessageBoxW(0, msg.as_ptr(), cap.as_ptr(), MB_OK | MB_ICONINFORMATION);
         std::process::exit(0);
     }
-    let _ = held; // 保持句柄在进程生命周期内不释放
+    let _ = held; //Keep the handle not released during the process life cycle
 }
 ```
-**点评**: 正确使用 Windows 互斥体防止多开，错误码 183 判断精准。
+**Comments**: Use Windows mutex correctly to prevent multiple opens, and the error code 183 is accurately judged.
 
 ---
 
-### 3. 日出日落算法实现
+### 3. Implementation of sunrise and sunset algorithm
 ```rust
 // src/sun.rs:57-126
-// 完整实现 NOAA "Almanac for Computers" 算法
+// Complete implementation of the NOAA "Almanac for Computers" algorithm
 pub fn sun_times(date: NaiveDate, lat: f64, lon: f64, tz: f64) -> SunTimes {
-    // ... 太阳平近点角、真黄经、赤经、赤纬计算 ...
-    // 极地情况检测：极昼/极夜
+    //...Calculation of solar periapsis angle, true celestial longitude, right ascension, and declination...
+    // Polar situation detection: polar day/polar night
     let always_light = cos_h_rise < -1.0 && cos_h_set < -1.0;
     let always_dark = cos_h_rise > 1.0 && cos_h_set > 1.0;
     // ...
 }
 ```
-**点评**: 完整天文算法实现，支持极地边缘情况，带单元测试验证。
+**Comments**: Complete astronomical algorithm implementation, supporting polar edge conditions, with unit test verification.
 
 ---
 
-### 4. 自绘控件深浅色自适应
+### 4. Adaptive dark and light colors of self-drawn controls
 ```rust
 // src/main.rs:755-880
-// 复选框自绘：勾选框 + 文字都跟随主题，支持 hover/按压反馈 + 展开动画
+// Check box self-drawing: check box + text follow the theme, support hover/press feedback + expansion animation
 unsafe fn draw_owner_checkbox(dis: &DRAWITEMSTRUCT) -> LRESULT {
-    // 颜色插值 + 滑入动画 + 圆角绘制
-    let fade = 1.0 - p; // 淡入进度
-    let dy = (-(1.0 - p) * 10.0).round() as i32; // 滑入偏移
+    // Color interpolation + slide-in animation + rounded corner drawing
+    let fade = 1.0 - p; // fade in progress
+    let dy = (-(1.0 - p) * 10.0).round() as i32; // Slide in offset
     // ...
 }
 ```
-**点评**: 完整的自绘控件实现，深浅色切换流畅，动画细腻。
+**Comments**: Complete self-drawn control implementation, smooth switching between dark and light colors, and delicate animation.
 
 ---
 
-### 5. 手动覆盖机制
+### 5. Manual override mechanism
 ```rust
 // src/main.rs:1937-1943, 2127-2135
-// 用户手动切主题时，记录"自动化当时想要的主题"，
-// 只有自动化到达下一个切换边界时才恢复自动。
+// When the user manually switches topics, record "the topic that is desired for automation at that time",
+// Only resume automatic when automation reaches the next switching boundary.
 fn mark_manual_override(s: &mut AppState) {
     let auto_desired = evaluate(s).unwrap_or(cur);
     s.manual_desired = Some(auto_desired);
 }
 ```
-**点评**: 解决了"手动切换被自动覆盖"的用户体验问题，设计巧妙。
+**Comments**: It solves the user experience problem of "manual switching is automatically overwritten", and the design is clever.
 
 ---
 
-### 6. 托盘菜单圆角实现
+### 6. Implementation of rounded corners in tray menu
 ```rust
 // src/main.rs:1657-1687
-// DWM 在菜单窗口刚创建时还未接管它，需要延迟设置。
-// 辅助线程轮询重试，直到生效或窗口销毁。
+// DWM has not yet taken over the menu window when it is first created, and requires delay settings.
+// The auxiliary thread polls and retries until it takes effect or the window is destroyed.
 unsafe fn apply_menu_rounding() {
     std::thread::spawn(|| {
         for _ in 0..60 {
@@ -175,40 +175,40 @@ unsafe fn apply_menu_rounding() {
     });
 }
 ```
-**点评**: 创造性地解决了 Win11 菜单圆角的时序问题。
+**Comments**: Creatively solved the timing problem of rounded corners in Win11 menu.
 
 ---
 
-## 📊 代码统计
+## 📊 Code Statistics
 
-| 模块 | 行数 | 职责 |
+| Module | Number of lines | Responsibilities |
 |------|------|------|
-| main.rs | 2336 | 主循环、窗口管理、托盘、菜单、核心逻辑 |
-| gui.rs | 824 | GUI 布局、控件创建、状态刷新 |
-| geo.rs | 212 | 地理位置获取（WinRT API） |
-| sun.rs | 160 | 日出日落计算（NOAA 算法） |
-| config.rs | 129 | 配置加载/保存、开机启动 |
-| nightlight.rs | 85 | 夜间模式控制（注册表） |
-| notify.rs | 94 | Toast 通知（win32_notif） |
-| icon.rs | 99 | 多尺寸图标加载 |
-| theme.rs | 51 | 主题切换（注册表 + WM_SETTINGCHANGE） |
-| build.rs | 29 | 构建脚本（嵌入 manifest/图标） |
-| **总计** | **4019** | |
+| main.rs | 2336 | Main loop, window management, tray, menu, core logic |
+| gui.rs | 824 | GUI layout, control creation, status refresh |
+| geo.rs | 212 | Geolocation acquisition (WinRT API) |
+| sun.rs | 160 | Sunrise and sunset calculation (NOAA algorithm) |
+| config.rs | 129 | Configuration loading/saving, booting |
+| nightlight.rs | 85 | Night mode control (registry) |
+| notify.rs | 94 | Toast notification (win32_notif) |
+| icon.rs | 99 | Multi-size icon loading |
+| theme.rs | 51 | Theme switching (registry + WM_SETTINGCHANGE) |
+| build.rs | 29 | Build script (embedded in manifest/icon) |
+| **Total** | **4019** | |
 
 ---
 
-## 🎯 建议（非必须）
+## 🎯 Suggestion (optional)
 
-### 1. 代码重复：全角转半角逻辑
-**位置**: `gui.rs:773-788`, `main.rs:1039-1056`, `main.rs:2297-2310`
+### 1. Code duplication: full-width to half-width logic
+**Location**: `gui.rs:773-788`, `main.rs:1039-1056`, `main.rs:2297-2310`
 
-**建议**: 提取为公共函数
+**Suggestion**: Extract as public function
 ```rust
-// 在 config.rs 或新建 utils.rs
+// In config.rs or create a new utils.rs
 pub fn normalize_time_input(s: &str) -> String {
     let s: String = s.trim().chars().map(|c| match c {
-        '：' | '︓' => ':',
-        '０'..='９' => (c as u32 - '０' as u32 + '0' as u32) as u8 as char,
+        ':' | '︓' => ':',
+        '0'..='9' => (c as u32 - '0' as u32 + '0' as u32) as u8 as char,
         _ => c,
     }).collect();
     if s.len() == 4 && s.chars().all(|c| c.is_ascii_digit()) {
@@ -221,63 +221,63 @@ pub fn normalize_time_input(s: &str) -> String {
 
 ---
 
-### 2. 错误信息可以更具体
-**位置**: `geo.rs:146`
+### 2. The error message can be more specific
+**Location**: `geo.rs:146`
 
-**当前**:
+**Current**:
 ```rust
-Err(anyhow!("系统位置 API 调用失败: {detail}"))
+Err(anyhow!("System location API call failed: {detail}"))
 ```
 
-**建议**: 区分不同失败原因
+**Suggestion**: Differentiate between different reasons for failure
 ```rust
 if detail.contains("UnauthorizedAccessException") {
-    Err(anyhow!("位置权限被拒绝，请在系统设置中允许本应用访问位置"))
+    Err(anyhow!("Location permission denied, please allow this application to access location in system settings"))
 } else if detail.contains("E_NO_DATA") {
-    Err(anyhow!("设备无位置数据（GPS 信号弱或无 Wi-Fi）"))
+    Err(anyhow!("Device has no location data (weak GPS signal or no Wi-Fi)"))
 } else {
-    Err(anyhow!("系统位置 API 调用失败: {detail}"))
+    Err(anyhow!("System location API call failed: {detail}"))
 }
 ```
 
 ---
 
-### 3. 可以添加更多单元测试
-**当前**: 只有 `sun.rs` 有测试
+### 3. More unit tests can be added
+**Currently**: Only `sun.rs` has tests
 
-**建议**: 为纯函数添加测试
-- `config::normalize_time_input`（如果提取）
-- `sun::desired_theme_for_sun`（更多边缘情况）
-- `parse_hm`（跨午夜等）
-
----
-
-## 🏆 总体评价
-
-这是一个**生产就绪**的高质量项目，代码结构清晰、错误处理完善、兼容性良好。
-
-**核心优势**：
-- ✅ 原生 Win32 API，零运行时依赖
-- ✅ 深浅色自适应 UI，动画流畅
-- ✅ Win10/Win11 兼容性完整
-- ✅ 完整的天文算法实现
-- ✅ 用户体验细节到位（手动覆盖、通知、托盘）
-
-**修复结果**：
-- 🔧 修复了 3 个小问题（格式、代码质量）
-- ✅ 编译通过，无警告
-- 📝 提出了 3 条改进建议（可选）
+**Suggestion**: Add tests for pure functions
+- `config::normalize_time_input` (if extracted)
+- `sun::desired_theme_for_sun` (more edge cases)
+- `parse_hm` (across midnight etc)
 
 ---
 
-## ✅ 审查结论
+## 🏆 Overall Rating
 
-**代码质量**: ⭐⭐⭐⭐⭐ 优秀  
-**可维护性**: ⭐⭐⭐⭐⭐ 优秀  
-**稳定性**: ⭐⭐⭐⭐⭐ 优秀  
-**建议**: 合并到 main 分支
+This is a **production-ready** high-quality project with clear code structure, perfect error handling, and good compatibility.
+
+**Core Advantages**:
+- ✅ Native Win32 API, zero runtime dependencies
+- ✅ Dark and light color adaptive UI, smooth animation
+- ✅ Win10/Win11 compatibility complete
+- ✅ Complete implementation of astronomical algorithms
+- ✅ User experience details are in place (manual overlay, notification, tray)
+
+**Repair results**:
+- 🔧 Fixed 3 minor issues (format, code quality)
+- ✅ Compiled successfully, no warnings
+- 📝 Suggested 3 improvements (optional)
 
 ---
 
-**审查人**: Kiro AI Assistant  
-**审查完成**: 2026-08-27
+## ✅ Review conclusion
+
+**Code Quality**: ⭐⭐⭐⭐⭐ Excellent
+**Maintainability**: ⭐⭐⭐⭐⭐ Excellent
+**Stability**: ⭐⭐⭐⭐⭐ Excellent
+**Suggestion**: Merge into main branch
+
+---
+
+**Reviewer**: Kiro AI Assistant
+**Review Complete**: 2026-08-27

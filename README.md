@@ -1,117 +1,117 @@
-# WinTheme Auto — Windows 11 浅色/深色主题自动切换器
+#WinTheme Auto — Windows 11 light/dark theme automatic switcher
 
 [![build](https://github.com/stephen-cusi/wintheme-auto/actions/workflows/build.yml/badge.svg)](https://github.com/stephen-cusi/wintheme-auto/actions/workflows/build.yml)
 
-用 Rust 编写，纯 Win32 API，**零额外运行时依赖**。在 Windows 10/11 上跟随日出日落或定时切换浅色/深色主题，
-支持系统托盘常驻、登录自启。界面会**跟随当前主题自动切换深浅色**（标题栏、背景、文字、输入框、勾选框、自绘按钮）。
+Written in Rust, pure Win32 API, **zero extra runtime dependencies**. Follow the sunrise and sunset or switch light/dark themes regularly on Windows 10/11,
+Supports system tray persistence and login auto-start. The interface will **follow the current theme and automatically switch between dark and light colors** (title bar, background, text, input box, check box, self-drawn button).
 
-## 系统要求 / 兼容性
+## System Requirements/Compatibility
 
-- **Windows 11**（推荐，Build 22000+）：标题栏深色用官方 `DWMWA_USE_IMMERSIVE_DARK_MODE=20`，全部特性完整可用。
-- **Windows 10 1809–22H2**：可用。标题栏深色用同属性的旧值 `=19`（Win10 上 `20` 无效，代码已做 `20→19` 回退）；
-  系统深色模式、定时/日出日落、托盘、开机自启、PerMonitorV2 高 DPI、系统位置 API（WinRT，Win10 1607+）都支持。
-- **Windows 10 1703–1803**：可运行（PerMonitorV2 DPI 可用），但系统深色模式尚不完整，标题栏/主题切换效果打折。
-- **Windows 10 < 1703**：不建议。`SetProcessDpiAwarenessContext` 用动态获取（缺失时交由 manifest 兜底），能启动，
-  但无 PerMonitorV2、无系统深色模式。
+- **Windows 11** (recommended, Build 22000+): Use the official `DWMWA_USE_IMMERSIVE_DARK_MODE=20` for the dark title bar, and all features are fully available.
+- **Windows 10 1809–22H2**: Available. The title bar dark color uses the old value of the same attribute `=19` (`20` is invalid on Win10, and the code has been rolled back to `20→19`);
+  System dark mode, timer/sunrise and sunset, tray, auto-start at boot, PerMonitorV2 high DPI, system location API (WinRT, Win10 1607+) are all supported.
+- **Windows 10 1703–1803**: Works (PerMonitorV2 DPI available), but system dark mode is not yet complete and titlebar/theme switching is compromised.
+- **Windows 10 < 1703**: Not recommended. `SetProcessDpiAwarenessContext` is obtained dynamically (if it is missing, it will be handed over to the manifest), and it can be started.
+  But there is no PerMonitorV2 and no system dark mode.
 
-> 定位依赖 **Windows 系统位置服务**（`Windows.Devices.Geolocation`，Win10 1607+），首次使用需在系统设置里
-> 允许「位置」访问并打开定位；也可在配置里写死经纬度完全离线。
+> Positioning depends on **Windows system location service** (`Windows.Devices.Geolocation`, Win10 1607+), which needs to be used in the system settings for the first time.
+> Allow "location" access and turn on positioning; you can also write the longitude and latitude in the configuration to be completely offline.
 
-## 功能
+## Function
 
-- **跟随日出日落**：通过 Windows 系统位置 API（`Windows.Devices.Geolocation`，WinRT）获取经纬度，
-  按当地日出/日落自动切换浅色/深色；也可在配置里写死经纬度（完全离线可用）。
-- **定时切换**：在设定的两个时刻（如 07:00 浅色 / 19:00 深色）之间切换，支持跨午夜。
-- **暂停模式**：`off` 模式下不动主题，仅保留托盘手动控制。
-- **开机启动**：主界面「开机自动启动」勾选框，直接写/移除 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 注册表项（无需管理员）。
-- **开机静默常驻**：「开机时只在托盘后台运行（不弹主窗口）」子选项，随开机自启开关联动显隐。
-- **夜间模式联动**：勾选后，切换深色主题时自动开启系统 Night Light（护眼模式），切换浅色时自动关闭。通过直接操作 CloudStore 注册表二进制数据实现。
-- **系统通知**：切换主题时弹出 Windows 原生 Toast 通知，支持自定义图标（通过 `win32_notif` 库 + Explorer AUMID）。可在主界面勾选开关。
-- **系统托盘**：右键菜单切换深浅色/模式、立即刷新位置、打开配置、退出（自绘大号菜单，勾选/悬停高亮）；
-  左键单击反转当前主题；任务栏提示显示当前模式与主题。
-- **深浅色自适应界面**：窗口背景/文字/输入框/勾选框/按钮随当前主题自动切换，标题栏同步变深/变浅，
-  PerMonitorV2 高 DPI（如 200% 缩放）下不模糊。
-- **关于对话框**：自绘主题化窗口，作者/仓库(可点击)链接/协议，含版本信息。
-- **便携化**：配置与日志都写在 **exe 同目录**下的 `wintheme-auto\` 文件夹，拷走即用。
+- **Follow sunrise and sunset**: Get latitude and longitude through Windows system location API (`Windows.Devices.Geolocation`, WinRT),
+  Automatically switch light/dark color according to local sunrise/sunset; you can also write in longitude and latitude in the configuration (completely available offline).
+- **Scheduled switching**: Switch between two set times (such as 07:00 light / 19:00 dark), supporting midnight.
+- **Pause Mode**: In `off` mode, the theme is not moved and only manual tray control is retained.
+- **Start at boot**: Check the "Automatically start at boot" checkbox on the main interface and directly write/remove the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` registry key (no administrator required).
+- **Silent and permanent at boot**: The sub-option "Only runs in the background of the tray when booting (does not pop up the main window)" will be automatically displayed and hidden when the boot is started.
+- **Night Mode Linkage**: If checked, the system Night Light (eye protection mode) will be automatically turned on when switching to dark themes, and will be automatically turned off when switching to light colors. Implemented by directly manipulating CloudStore registry binary data.
+- **System Notification**: Windows native Toast notification pops up when switching themes, supports custom icons (via `win32_notif` library + Explorer AUMID). You can check the switch on the main interface.
+- **System Tray**: Right-click menu to switch between dark and light colors/modes, refresh location immediately, open configuration, exit (self-drawn large menu, check/hover highlight);
+  Left-click to invert the current theme; the taskbar prompt displays the current mode and theme.
+- **Dark and light color adaptive interface**: window background/text/input box/check box/button automatically switches with the current theme, and the title bar becomes darker/lighter simultaneously,
+  PerMonitorV2 is not blurry at high DPI (e.g. 200% zoom).
+- **About Dialog**: Self-drawn themed window, author/repository (clickable) link/agreement, including version information.
+- **Portable**: Configuration and logs are written in the `wintheme-auto\` folder in the same directory as **exe, and can be copied and used immediately.
 
-## 使用
+## Use
 
-双击 `wintheme-auto.exe` 即打开主窗口，同时常驻系统托盘。
+Double-click `wintheme-auto.exe` to open the main window and stay in the system tray.
 
-- 主界面可直接勾选「开机自动启动」，无需命令行。
-- 程序是**单实例**的：已有一个在运行时，再启动会弹出提示「已在运行，请勿重复打开」。
-- 托盘没图标时，点任务栏右下角的 `^` 展开即可看到。
-- 命令行参数仅保留自启动内部使用的 `--silent`（不弹主窗口、只在托盘跑），用户无需使用。
+- You can directly check "Automatically start at boot" on the main interface without the need for a command line.
+- The program is a **single instance**: when there is already one running, a prompt "already running, please do not open it again" will pop up when you start it again.
+- When there is no icon in the tray, click `^` in the lower right corner of the taskbar to expand it and you can see it.
+- The command line parameter only retains the `--silent` used internally by the self-starter (does not pop up the main window, only runs in the tray), and users do not need to use it.
 
-### 配置
+### Configuration
 
-配置与日志位于 exe 同目录的 `wintheme-auto\` 文件夹：
+The configuration and logs are located in the `wintheme-auto\` folder in the same directory as the exe:
 
 ```text
 D:\path\to\wintheme-auto\wintheme-auto\config.toml
 D:\path\to\wintheme-auto\wintheme-auto\wintheme-auto.log
 ```
 
-### 配置示例
+### Configuration example
 
 ```toml
-mode = "sun"            # sun=跟随日出日落 / schedule=定时 / off=暂停
-# latitude = 31.23      # 需要固定经纬度时，取消注释并填数值；留空(不写)则自动按系统位置获取
+mode = "sun" # sun=follow the sunrise and sunset/schedule=timing/off=pause
+# latitude = 31.23 # When you need to fix the latitude and longitude, uncomment and fill in the value; leave it blank (don't write it) and it will be automatically obtained according to the system location.
 # longitude = 114.17
-light_time = "07:00"    # schedule 模式：浅色时刻
-dark_time = "19:00"     # schedule 模式：深色时刻
+light_time = "07:00" # schedule mode: light time
+dark_time = "19:00" # schedule mode: dark time
 check_interval_secs = 60
-auto_start = true       # 是否写开机启动注册表
-start_minimized = true  # 开机自启时静默进托盘，不弹主窗口
-tray = true             # 是否显示托盘图标
-night_light = false     # 切深色时连带开启系统夜间模式（Night Light）
-notifications = true    # 切换主题时弹出 Windows 原生 Toast 通知
+auto_start = true #Whether to write the boot registry
+start_minimized = true # Silently enter the tray when booting up, without popping up the main window
+tray = true # Whether to display the tray icon
+night_light = false # Turn on the system night mode (Night Light) when switching to dark color
+notifications = true # Pop up Windows native Toast notification when switching themes
 ```
-> 注意：TOML 没有 `null` 值。想"自动按系统位置获取"，直接把 `latitude`/`longitude` 两行**省略**即可（程序会取默认值并自动定位），不要写成 `latitude = null`——那样会导致配置解析失败。
+> Note: TOML has no `null` value. If you want to "automatically obtain according to the system location", just **omit** the two lines of `latitude`/`longitude` (the program will take the default value and automatically locate it). Do not write `latitude = null` - that will cause the configuration parsing to fail.
 
-修改配置后重启程序生效。
+Restart the program after modifying the configuration to take effect.
 
-> 首次运行没有手动经纬度时，程序会通过 Windows 系统位置服务在后台获取；
-> 若系统位置开关已关闭或设备无传感器，会在界面提示并给出「打开系统位置设置」按钮，
-> **不会卡住程序**；也可以直接填死经纬度完全离线可用。
+> When running for the first time without manual latitude and longitude, the program will obtain it in the background through the Windows system location service;
+> If the system location switch is turned off or the device has no sensor, a prompt will be displayed on the interface and a "Open System Location Settings" button will be given.
+> **The program will not be stuck**; you can also fill in the longitude and latitude directly and it will be completely available offline.
 
-## 构建
+## Build
 
-依赖一套 MSVC 工具链即可（x64 和 ARM64 皆可，Windows 10 / 11 均可构建）：
+Just rely on a set of MSVC toolchains (both x64 and ARM64 are available, and Windows 10 / 11 can be built):
 
-1. **安装 Rust**（选择 `msvc` 工具链，默认 `x86_64-pc-windows-msvc`）：
+1. **Install Rust** (select `msvc` toolchain, default `x86_64-pc-windows-msvc`):
    ```powershell
    winget install Rustlang.Rustup
    ```
-2. **安装 Visual Studio 2022 生成工具**（Build Tools），「工作负载」勾选 **使用 C++ 的桌面开发**，
-   它包含 `link.exe` 和 Windows SDK（SDK 里的 `rc.exe` 供 `build.rs` 嵌入 manifest/图标）。
-   - 仅编译 x64 → 勾选 **MSVC v143 - VS 2022 C++ x64/x86 生成工具** 即可。
-   - 想编译 **ARM64 原生版** → 额外勾选 **MSVC v143 - VS 2022 C++ ARM64 生成工具**，
-     并把目标设为 `aarch64-pc-windows-msvc`（不装也能编译 x64 版，靠系统模拟运行）。
-3. 编译：
+2. **Install Visual Studio 2022 Build Tools** (Build Tools), check **Desktop development using C++** in "Workload",
+   It includes `link.exe` and the Windows SDK (`rc.exe` in the SDK is used by `build.rs` to embed the manifest/icon).
+   - Only compile x64 → Check **MSVC v143 - VS 2022 C++ x64/x86 Build Tool**.
+   - Want to compile **ARM64 native version** → additionally check **MSVC v143 - VS 2022 C++ ARM64 generation tool**,
+     And set the target to `aarch64-pc-windows-msvc` (the x64 version can be compiled without installation and run through system simulation).
+3. Compile:
    ```powershell
    cargo build --release
    ```
-   产物：`target\release\wintheme-auto.exe`，双击即可运行。
+   Product: `target\release\wintheme-auto.exe`, double-click to run.
 
-> **常见报错排查**：
-> - `linker 'link.exe' not found` → 第 2 步「使用 C++ 的桌面开发」没装或不完整。
-> - 找不到 `rc.exe`（未装 Windows SDK）→ `build.rs` 会优雅降级：仍能编译运行，只是失去视觉样式/图标；
->   装上 SDK 后即可嵌入 `app.manifest`（PerMonitorV2 高 DPI、ComCtl32 v6）与图标。
-> - 无需任何运行时依赖：产物是单个 exe，拷到别的机器即可运行。
+> **Common error troubleshooting**:
+> - `linker 'link.exe' not found` → Step 2 "Desktop Development with C++" is not installed or incomplete.
+> - `rc.exe` not found (Windows SDK not installed) → `build.rs` will degrade gracefully: it can still compile and run, but loses visual styles/icons;
+> After installing the SDK, you can embed `app.manifest` (PerMonitorV2 high DPI, ComCtl32 v6) and icons.
+> - No need for any runtime dependencies: the product is a single exe, which can be run after being copied to another machine.
 
-## 原理
+## Principle
 
-- 主题开关写注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` 的
-  `AppsUseLightTheme` / `SystemUsesLightTheme`（1=浅色，0=深色），并广播 `WM_SETTINGCHANGE`
-  （`ImmersiveColorSet`）让系统即时生效。
-- 日出日落使用 NOAA「Almanac for Computers」算法，输入日期、经纬度、时区偏移，输出当地日出/日落时刻。
-- 深色自适应通过 uxtheme 的 `SetPreferredAppMode(AllowDark)`（未公开 API，失败则静默保持现状）+
-  `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)` 让窗口/标题栏跟随主题。
-- 夜间模式通过直接读写 `HKCU\...\CloudStore\...\bluelightreductionstate` 注册表二进制数据（社区逆向格式），
-  修改 byte 18（0x15=开/0x13=关）并插入/删除 bytes 23-24，自增 bytes 10-14 计数器让系统感知变更。
-- 系统通知通过 `win32_notif` 库调用 WinRT Toast API，借用 Explorer AUMID 发送，自带自定义图标覆盖（`appLogoOverride`）。
+- Theme switch writes to registry `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`
+  `AppsUseLightTheme` / `SystemUsesLightTheme` (1=light, 0=dark), and broadcast `WM_SETTINGCHANGE`
+  (`ImmersiveColorSet`) allows the system to take effect immediately.
+- Sunrise and sunset use the NOAA "Almanac for Computers" algorithm, input the date, latitude and longitude, and time zone offset, and output the local sunrise/sunset time.
+- Dark adaptation through uxtheme's `SetPreferredAppMode(AllowDark)` (unpublished API, if failed, the status quo will be maintained silently) +
+  `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)` makes the window/title bar follow the theme.
+- Night mode directly reads and writes `HKCU\...\CloudStore\...\bluelightreductionstate` registry binary data (community reverse format),
+  Modify byte 18 (0x15=on/0x13=off) and insert/delete bytes 23-24, and increment the bytes 10-14 counter to make the system aware of the change.
+- System notification calls WinRT Toast API through `win32_notif` library, borrows Explorer AUMID to send, and comes with custom icon override (`appLogoOverride`).
 
-## 许可证
+## License
 
 MIT © stephen-cusi

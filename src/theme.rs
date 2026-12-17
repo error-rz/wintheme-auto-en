@@ -14,7 +14,7 @@ pub enum Theme {
     Dark,
 }
 
-/// 设置系统 + 应用 的浅色/深色主题，并广播 WM_SETTINGCHANGE 让 Explorer 立即生效。
+/// Set the light/dark theme for the system and apps, and broadcast a WM_SETTINGCHANGE message to have Explorer apply the changes immediately.
 pub fn set_theme(theme: Theme) -> io::Result<()> {
     let use_light: u32 = match theme {
         Theme::Light => 1,
@@ -26,7 +26,7 @@ pub fn set_theme(theme: Theme) -> io::Result<()> {
     key.set_value("SystemUsesLightTheme", &use_light)?;
     drop(key);
 
-    // 异步广播通知系统重新加载颜色方案（ImmersiveColorSet），避免在 UI 线程上阻塞或触发同步重入。
+    // The asynchronous broadcast notification system reloads the color scheme (ImmersiveColorSet) to avoid blocking the UI thread or triggering synchronous re-entry.
     std::thread::spawn(|| {
         let param: Vec<u16> = "ImmersiveColorSet\0".encode_utf16().collect();
         unsafe {
@@ -37,14 +37,14 @@ pub fn set_theme(theme: Theme) -> io::Result<()> {
                 param.as_ptr() as LPARAM,
                 SMTO_ABORTIFHUNG,
                 100,
-                std::ptr::null_mut::<usize>(), // lpdwresult 是 *mut usize
+                std::ptr::null_mut::<usize>(), // lpdwresult Yes *mut usize
             );
         }
     });
     Ok(())
 }
 
-/// 读取当前主题（依据 AppsUseLightTheme）。
+/// Read the current topic (based on AppsUseLightTheme）。
 pub fn get_theme() -> io::Result<Theme> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let key = hkcu.open_subkey(KEY_PATH)?;

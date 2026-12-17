@@ -1,4 +1,4 @@
-/// 取当前 git 提交的短 SHA（CI 里即本次构建的 commit），失败则回退 "dev"。
+/// Get the short SHA of the current git commit (the commit of this build in CI), and roll back if it fails. "dev"。
 fn git_sha_short() -> String {
     std::process::Command::new("git")
         .args(["rev-parse", "--short", "HEAD"])
@@ -12,7 +12,7 @@ fn git_sha_short() -> String {
 }
 
 fn main() {
-    // 把当前 git 提交注入编译环境，供「关于」对话框显示（CI 构建即本次提交 SHA）。
+    // Inject the current git commit into the compilation environment for display in the "About" dialog box (the CI build is the SHA of this commit).
     println!("cargo:rustc-env=GIT_SHA={}", git_sha_short());
 
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
@@ -21,9 +21,9 @@ fn main() {
         res.set_icon("assets/icon.ico");
         res.set("FileDescription", "WinTheme Auto");
         res.set("ProductName", "WinTheme Auto");
-        // 若 rc.exe 缺失则优雅退化：不影响编译，仅失去视觉样式/高 DPI 声明。
+        // If rc.exe is missing, it degrades gracefully: no compilation is affected, only visual style/high DPI declarations are lost.
         if res.compile().is_err() {
-            println!("cargo:warning=未能嵌入 manifest（可能缺少 rc.exe），界面将退回经典样式。");
+            println!("cargo:warning=Failed to embed manifest (rc.exe may be missing), the interface will return to classic style.");
         }
     }
 }

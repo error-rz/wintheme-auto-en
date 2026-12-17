@@ -39,7 +39,7 @@ pub fn dpi_scale_for_window(hwnd: HWND) -> f64 {
     dpi_to_scale(unsafe { GetDpiForWindow(hwnd) })
 }
 
-/// 动态启用 PerMonitorV2 DPI 感知，兼容旧版 Win10。
+/// Dynamically enable PerMonitorV2 DPI awareness, compatible with older versions of Windows 10.
 pub unsafe fn enable_per_monitor_v2() {
     type FnSetProcessDpiAwarenessContext =
         unsafe extern "system" fn(DPI_AWARENESS_CONTEXT) -> i32;
@@ -57,7 +57,7 @@ pub unsafe fn enable_per_monitor_v2() {
     }
 }
 
-/// uxtheme 非公开 API：0=Default, 1=AllowDark, 2=ForceDark, 3=ForceLight
+/// uxtheme Not Public API：0=Default, 1=AllowDark, 2=ForceDark, 3=ForceLight
 pub unsafe fn set_preferred_app_mode(mode: u32) {
     type FnSetPreferredAppMode = unsafe extern "system" fn(u32) -> u32;
     unsafe {
@@ -100,7 +100,7 @@ pub unsafe fn flush_menu_themes() {
     }
 }
 
-/// 标题栏跟随深浅色（Win11 用 20，Win10 1809+ 回退 19），并启用 Win11 圆角。
+/// The title bar follows the light/dark theme (20 for Windows 11, 19 for Windows 10 1809 and later), and Windows 11-style rounded corners are enabled.
 pub unsafe fn apply_titlebar_and_corners(hwnd: HWND, dark: bool) {
     const DWMWA_USE_IMMERSIVE_DARK_MODE_11: u32 = 20;
     const DWMWA_USE_IMMERSIVE_DARK_MODE_10: u32 = 19;
@@ -191,9 +191,9 @@ pub unsafe fn open_windows_location_settings() {
     let code = res as isize;
     if code <= 32 {
         log(&format!(
-            "打开系统位置设置失败(ShellExecuteW 返回 {code}) - 请手动到 设置 -> 隐私和安全性 -> 位置 打开"
+            "Failed to open system location settings(ShellExecuteW return {code}) - Please manually go to Settings -> Privacy & Security -> Location to open"
         ));
     } else {
-        log("已尝试打开系统位置设置");
+        log("Tried opening system location settings");
     }
 }

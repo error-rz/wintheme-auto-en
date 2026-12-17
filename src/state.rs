@@ -99,7 +99,7 @@ pub fn fetch_system_timezone() -> anyhow::Result<f64> {
         let mut tzi: TIME_ZONE_INFORMATION = std::mem::zeroed();
         let ret = GetTimeZoneInformation(&mut tzi);
         if ret == 0xFFFF_FFFF {
-            return Err(anyhow!("GetTimeZoneInformation 返回 INVALID"));
+            return Err(anyhow!("GetTimeZoneInformation return INVALID"));
         }
         let bias_min = tzi.Bias;
         let dst_min = if ret == 1 { tzi.DaylightBias } else { 0 };
@@ -128,11 +128,11 @@ pub fn parse_hm(s: &str) -> anyhow::Result<NaiveTime> {
     let s = s.trim();
     let parts: Vec<&str> = s.split(':').collect();
     if parts.len() != 2 {
-        return Err(anyhow!("无效时间格式 '{s}'，应为 HH:MM"));
+        return Err(anyhow!("Invalid time format '{s}', should be HH:MM"));
     }
     let h: u32 = parts[0].parse()?;
     let m: u32 = parts[1].parse()?;
-    NaiveTime::from_hms_opt(h, m, 0).ok_or_else(|| anyhow!("无效时间 '{s}'"))
+    NaiveTime::from_hms_opt(h, m, 0).ok_or_else(|| anyhow!("invalid time '{s}'"))
 }
 
 pub fn mark_manual_override(s: &mut AppState) {
@@ -162,9 +162,9 @@ pub fn notify_theme_changed(hwnd: HWND, is_dark: bool) {
         return;
     }
     let label = if is_dark {
-        "已切换到深色模式"
+        "Switched to dark mode"
     } else {
-        "已切换到浅色模式"
+        "Switched to light mode"
     };
     unsafe {
         let mut fwi: FLASHWINFO = std::mem::zeroed();
@@ -187,13 +187,13 @@ pub struct PendingThemeChange {
     pub night_light: bool,
 }
 
-/// 在持有 APP_STATE 锁时仅计算是否需要切换主题，不执行 Win32 广播或通知。
+///When holding the APP_STATE lock, only calculate whether the theme needs to be switched, and no Win32 broadcast or notification is performed.
 pub fn plan_tick(state: &mut AppState) -> anyhow::Result<Option<PendingThemeChange>> {
     if let Ok(tz) = fetch_system_timezone()
         && state.tz_offset_hours != Some(tz)
     {
         log(&format!(
-            "检测到系统时区变化 -> UTC offset {tz}，刷新日出日落缓存"
+            "System time zone change detected -> UTC offset {tz}, refresh the sunrise and sunset cache"
         ));
         state.tz_offset_hours = Some(tz);
         state.sun_cache = None;
@@ -218,20 +218,20 @@ pub fn plan_tick(state: &mut AppState) -> anyhow::Result<Option<PendingThemeChan
     }
 }
 
-/// 在不持有 APP_STATE 锁的情况下执行主题切换、通知与夜间模式同步。
+///Perform theme switching, notifications and night mode synchronization without holding the APP_STATE lock.
 pub fn apply_theme_change(change: PendingThemeChange) -> anyhow::Result<()> {
     theme::set_theme(change.desired)?;
     if let Some(h) = change.tray_hwnd {
         notify_theme_changed(h as HWND, change.desired == Theme::Dark);
     }
-    log(&format!("主题已切换为 {:?}", change.desired));
+    log(&format!("The theme has been switched to {:?}", change.desired));
     if change.night_light {
         let _ = nightlight::set_enabled(change.desired == Theme::Dark);
     }
     Ok(())
 }
 
-/// 评估状态并在释放 APP_STATE 锁后应用主题切换，避免消息重入死锁。
+///Evaluate the state and apply topic switching after releasing the APP_STATE lock to avoid message re-entry into deadlock.
 pub fn tick_unlocked() -> anyhow::Result<()> {
     let pending = {
         let Some(s) = APP_STATE.get() else {
@@ -264,7 +264,7 @@ pub fn evaluate(state: &mut AppState) -> anyhow::Result<Theme> {
             Ok(sun::desired_theme_for_sun(now, &st))
         }
         _ => {
-            log(&format!("未知模式 '{mode}'，按暂停处理"));
+            log(&format!("Unknown mode '{mode}', press pause processing"));
             theme::get_theme().map_err(|e| anyhow!(e.to_string()))
         }
     }
@@ -318,10 +318,10 @@ pub fn ensure_coords(state: &mut AppState) -> anyhow::Result<(f64, f64)> {
         return Ok(c);
     }
     if state.fetching_coords {
-        return Err(anyhow!("正在后台获取地理位置，本次跳过"));
+        return Err(anyhow!("Obtaining geographical location in the background, skip this time"));
     }
     state.fetching_coords = true;
-    log("正在后台获取地理位置...");
+    log("Obtaining geographical location in the background...");
     let app = APP_STATE.get().unwrap().clone();
     std::thread::spawn(move || {
         let result = crate::geo::fetch_location();
@@ -331,7 +331,7 @@ pub fn ensure_coords(state: &mut AppState) -> anyhow::Result<(f64, f64)> {
                 st.coords = Some(c);
                 st.coords_source = CoordsSource::System;
                 let _ = write_coords_cache(c);
-                log(&format!("地理位置获取成功: {:.4},{:.4}", c.0, c.1));
+                log(&format!("Location obtained successfully: {:.4},{:.4}", c.0, c.1));
                 if let Some(hwnd) = st.tray_hwnd {
                     unsafe {
                         PostMessageW(hwnd as HWND, MSG_REFRESH, 0, 0);
@@ -340,7 +340,7 @@ pub fn ensure_coords(state: &mut AppState) -> anyhow::Result<(f64, f64)> {
             }
             Err(e) => {
                 let err_str = e.to_string();
-                log(&format!("地理位置获取失败: {err_str}"));
+                log(&format!("Failed to obtain geographical location: {err_str}"));
                 if err_str.contains("Disabled") {
                     st.location_status = Some("Disabled".into());
                 } else if err_str.contains("NotAvailable") {
@@ -357,7 +357,7 @@ pub fn ensure_coords(state: &mut AppState) -> anyhow::Result<(f64, f64)> {
         }
         st.fetching_coords = false;
     });
-    Err(anyhow!("已发起后台位置获取"))
+    Err(anyhow!("Background location acquisition initiated"))
 }
 
 fn read_coords_cache() -> anyhow::Result<Option<(f64, f64)>> {

@@ -91,21 +91,21 @@ pub unsafe fn update_tooltip(hwnd: HWND) {
     let (mode, cur) = if let Some(s) = APP_STATE.get() {
         let st = s.lock().unwrap();
         let mode = match st.cfg.mode.as_str() {
-            "sun" => "跟随日出日落",
-            "schedule" => "定时切换",
-            "off" => "已暂停",
-            _ => "未知",
+            "sun" => "Follow the sunrise and sunset",
+            "schedule" => "Scheduled switching",
+            "off" => "Suspended",
+            _ => "unknown",
         };
         (
             mode,
             theme::get_theme()
-                .map(|t| if t == Theme::Light { "浅色" } else { "深色" })
+                .map(|t| if t == Theme::Light { "Light-colored" } else { "Dark" })
                 .unwrap_or("?"),
         )
     } else {
         ("?", "?")
     };
-    let tip = format!("WinThemeAuto｜模式:{mode}｜当前:{cur}");
+    let tip = format!("WinThemeAuto｜model:{mode}|Current:{cur}");
     unsafe {
         let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
         nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
@@ -171,13 +171,13 @@ pub unsafe fn show_menu(hwnd: HWND) -> Option<u32> {
     let items = vec![
         MenuItem {
             id: ID_LIGHT,
-            text: "切换到浅色".into(),
+            text: "switch to light color".into(),
             separator: false,
             checked: cur == Some(Theme::Light),
         },
         MenuItem {
             id: ID_DARK,
-            text: "切换到深色".into(),
+            text: "switch to dark".into(),
             separator: false,
             checked: cur == Some(Theme::Dark),
         },
@@ -189,19 +189,19 @@ pub unsafe fn show_menu(hwnd: HWND) -> Option<u32> {
         },
         MenuItem {
             id: ID_MODE_SUN,
-            text: "模式：跟随日出日落".into(),
+            text: "Mode: follow sunrise and sunset".into(),
             separator: false,
             checked: mode == "sun",
         },
         MenuItem {
             id: ID_MODE_SCHED,
-            text: "模式：定时切换".into(),
+            text: "Mode: scheduled switching".into(),
             separator: false,
             checked: mode == "schedule",
         },
         MenuItem {
             id: ID_OFF,
-            text: "模式：暂停(手动)".into(),
+            text: "Mode: pause(Manual)".into(),
             separator: false,
             checked: mode == "off",
         },
@@ -213,13 +213,13 @@ pub unsafe fn show_menu(hwnd: HWND) -> Option<u32> {
         },
         MenuItem {
             id: ID_CHECK,
-            text: "刷新位置与时区".into(),
+            text: "Refresh Location and Timezone".into(),
             separator: false,
             checked: false,
         },
         MenuItem {
             id: ID_CONFIG,
-            text: "打开配置文件".into(),
+            text: "Open Configuration File".into(),
             separator: false,
             checked: false,
         },
@@ -231,7 +231,7 @@ pub unsafe fn show_menu(hwnd: HWND) -> Option<u32> {
         },
         MenuItem {
             id: ID_EXIT,
-            text: "退出".into(),
+            text: "Exit".into(),
             separator: false,
             checked: false,
         },
@@ -428,7 +428,7 @@ pub unsafe fn handle_menu_cmd(hwnd: HWND, id: u32) {
                 _ => Theme::Light,
             };
             if let Err(e) = theme::set_theme(next) {
-                log(&format!("切换主题失败: {e}"));
+                log(&format!("Failed to switch theme: {e}"));
             } else {
                 crate::state::notify_theme_changed(hwnd, next == Theme::Dark);
                 let mut s = APP_STATE.get().unwrap().lock().unwrap();
@@ -438,7 +438,7 @@ pub unsafe fn handle_menu_cmd(hwnd: HWND, id: u32) {
         }
         ID_LIGHT => {
             if let Err(e) = theme::set_theme(Theme::Light) {
-                log(&format!("切换浅色主题失败: {e}"));
+                log(&format!("Failed to switch to light theme: {e}"));
             } else {
                 crate::state::notify_theme_changed(hwnd, false);
                 let mut s = APP_STATE.get().unwrap().lock().unwrap();
@@ -448,7 +448,7 @@ pub unsafe fn handle_menu_cmd(hwnd: HWND, id: u32) {
         }
         ID_DARK => {
             if let Err(e) = theme::set_theme(Theme::Dark) {
-                log(&format!("切换深色主题失败: {e}"));
+                log(&format!("Failed to switch to dark theme: {e}"));
             } else {
                 crate::state::notify_theme_changed(hwnd, true);
                 let mut s = APP_STATE.get().unwrap().lock().unwrap();
@@ -464,7 +464,7 @@ pub unsafe fn handle_menu_cmd(hwnd: HWND, id: u32) {
                 let _ = config::save(&s.cfg);
             }
             if let Err(e) = crate::state::tick_unlocked() {
-                log(&format!("tick 错误: {e}"));
+                log(&format!("Failed to update theme: {e}"));
             }
         }
         ID_MODE_SCHED => {
@@ -475,7 +475,7 @@ pub unsafe fn handle_menu_cmd(hwnd: HWND, id: u32) {
                 let _ = config::save(&s.cfg);
             }
             if let Err(e) = crate::state::tick_unlocked() {
-                log(&format!("tick 错误: {e}"));
+                log(&format!("Failed to update theme: {e}"));
             }
         }
         ID_OFF => {
@@ -505,7 +505,7 @@ pub fn refresh_all_state() {
         if let Some(tz) = new_tz
             && st.tz_offset_hours != Some(tz)
         {
-            log(&format!("系统时区已刷新: UTC{tz:+.1}"));
+            log(&format!("System timezone has been refreshed: UTC{tz:+.1}"));
             st.tz_offset_hours = Some(tz);
         }
         st.coords = None;
@@ -518,7 +518,7 @@ pub fn refresh_all_state() {
         let _ = std::fs::remove_file(&cache_path);
     }
     if let Err(e) = crate::state::tick_unlocked() {
-        log(&format!("tick 错误: {e}"));
+        log(&format!("Failed to update theme: {e}"));
     }
-    log("已触发时区 + 位置刷新");
+    log("System timezone and location have been refreshed");
 }

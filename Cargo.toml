@@ -2,7 +2,7 @@
 name = "wintheme-auto"
 version = "0.4.0"
 edition = "2024"
-description = "Windows 11 浅色/深色主题自动切换（跟随日出日落 或 定时），开机启动"
+description = "Windows 11 light/dark theme automatically switches (following sunrise and sunset or timed), starts at boot"
 license = "MIT"
 
 [dependencies]
@@ -11,23 +11,23 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Shell",
     "Win32_System_LibraryLoader",
-    # WNDCLASSW / RegisterClassW 需要 Gdi；GetConsoleWindow 需要 System_Console
+# WNDCLASSW / RegisterClassW requires Gdi; GetConsoleWindow requires System_Console
     "Win32_Graphics_Gdi",
     "Win32_System_Console",
-    # 单实例互斥：CreateMutexW
+    # Single instance mutual exclusion: CreateMutexW
     "Win32_System_Threading",
     "Win32_Security",
-    # STATIC 控件 style (SS_LEFT/SS_ICON/SS_CENTER) 在 SystemServices
+    # STATIC control style (SS_LEFT/SS_ICON/SS_CENTER) in SystemServices
     "Win32_System_SystemServices",
-    # 高 DPI 感知：SetProcessDpiAwarenessContext / GetDpiForSystem / GetDpiForWindow
+    # High DPI awareness: SetProcessDpiAwarenessContext / GetDpiForSystem / GetDpiForWindow
     "Win32_UI_HiDpi",
-    # 深色标题栏：DwmSetWindowAttribute
+    # Dark title bar: DwmSetWindowAttribute
     "Win32_Graphics_Dwm",
-    # 自绘按钮：DRAWITEMSTRUCT / ODS_*
+    # Self-drawn button: DRAWITEMSTRUCT / ODS_*
     "Win32_UI_Controls",
-    # 系统时区：GetTimeZoneInformation / TIME_ZONE_INFORMATION
+    # System time zone: GetTimeZoneInformation / TIME_ZONE_INFORMATION
     "Win32_System_Time",
-    # 关于窗口链接悬停：ScreenToClient / TrackMouseEvent / TRACKMOUSEEVENT
+    # About window link hover: ScreenToClient / TrackMouseEvent / TRACKMOUSEEVENT
     "Win32_UI_Input_KeyboardAndMouse",
 ] }
 winreg = "0.55"
@@ -43,6 +43,6 @@ winres = "0.1"
 [profile.release]
 opt-level = "z"
 lto = true
-# 去掉 panic 解卷(Unwinding)机制：本程序无 catch_unwind/std::panic，不影响功能，可明显减小体积
+# Remove the panic unwinding (Unwinding) mechanism: This program has no catch_unwind/std::panic, which does not affect the function and can significantly reduce the size.
 panic = "abort"
 strip = true

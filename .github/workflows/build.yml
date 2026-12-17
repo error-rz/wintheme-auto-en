@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # release job 需要创建/更新 Release / 上传产物
+  contents: write # release job Need to create/update Release / Upload Product
 
 jobs:
   build:
@@ -31,8 +31,8 @@ jobs:
       - name: Build release
         shell: pwsh
         run: |
-          # 设置 MSVC 编译环境。直接在 pwsh 里调 vcvarsall.bat（不用 node 动作，
-          # 避免 ilammy/msvc-dev-cmd 的 Node20 弃用警告）。
+          # Set up the MSVC compilation environment. Run `vcvarsall.bat` directly in pwsh (without using the `node` action,
+          # to avoid the Node 20 deprecation warning from `ilammy/msvc-dev-cmd`).
           $vsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           if (-not (Test-Path $vsWhere)) {
             $vsWhere = "${env:ProgramFiles}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -40,16 +40,16 @@ jobs:
           $vsPath = & $vsWhere -latest -products * `
             -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
             -property installationPath
-          if (-not $vsPath) { throw "未找到 Visual Studio 的 VC 工具" }
+          if (-not $vsPath) { throw "VC tools for Visual Studio not found" }
           $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvarsall.bat"
           $vcArch = if ('${{ matrix.arch }}' -eq 'x64') { 'amd64' } else { 'arm64' }
-          # 捕获 vcvarsall 导出的环境变量，写进当前 PowerShell 进程，供下方 cargo 使用
+          # Capture the environment variables exported by `vcvarsall` and write them to the current PowerShell process for use by `cargo` below.
           cmd /c "call `"$vcvars`" $vcArch >nul 2>&1 && set" | ForEach-Object {
             if ($_ -match '^([^=]+)=(.*)$') { Set-Item -Path "env:$($matches[1])" -Value $matches[2] }
           }
-          # GitHub runner 的 Git\usr\bin 里有一个 POSIX link.exe（coreutils link 命令）。
-          # rustc 找链接器时可能解析到它而不是 MSVC 的 link.exe（arm64 交叉编译必踩），
-          # 表现为 "link: extra operand ..."。从 PATH 剔除强制走 VS 链接器。
+          # The `Git\usr\bin` directory in GitHub Runner contains a POSIX `link.exe` (the `coreutils` `link` command).
+          # When `rustc` searches for a linker, it may resolve to this one instead of MSVC’s `link.exe` (a common pitfall when cross-compiling for arm64),
+          # resulting in the error "link: extra operand ...". Removing it from the PATH forces the use of the VS linker.
           $env:PATH = ($env:PATH.Split(';') | Where-Object { $_ -notlike '*\Git\usr\bin*' }) -join ';'
           cargo build --release --target ${{ matrix.target }}
 
@@ -66,8 +66,8 @@ jobs:
           path: target/${{ matrix.target }}/release/wintheme-auto-${{ matrix.arch }}.exe
           if-no-files-found: error
 
-  # 单一滚动发布：每次 push 到 main 都更新同一个 release（tag 固定为 rolling），
-  # 替换 x64/ARM64 产物并把当前 commit 写进说明。
+  # Single rolling release: Each time a commit is pushed to `main`, the same release is updated (with the tag set to `rolling`),
+  # replacing the x64/ARM64 builds and adding the current commit to the release notes.
   release:
     name: Publish GitHub Release (rolling)
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'

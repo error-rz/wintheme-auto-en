@@ -1,21 +1,21 @@
-# Rust 构建产物
+# Rust Build Artifacts
 /target
 
-# 本地运行日志（CI 不需要）
+# Local runtime logs (not required for CI)
 *.log
 
-# 编辑器/系统
+# Editor/System
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 
-# 临时 / 一次性脚本（避免误提交）
+# Temporary / One-time Scripts (to Avoid Accidental Submissions)
 scripts/inspect_api.py
 
-# 本仓库开发/维护注意事项（本地维护，不上传）
+# Notes on Developing and Maintaining This Repository (Local Maintenance Only; Do Not Upload)
 AGENTS.md
 
-# 第三方库（path 依赖，本地开发用，不提交）
+# Third-party libraries (path dependencies; for local development only; do not commit)
 win32_notif/
 win32_notif-master.zip

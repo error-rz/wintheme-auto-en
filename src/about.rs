@@ -59,7 +59,7 @@ pub unsafe fn show_about_dialog(parent: HWND) {
         let _ = CLASS_REG.get_or_init(|| register_about_class());
         let hinst = GetModuleHandleW(ptr::null());
         let class_name = widestring("WinthemeAboutClass");
-        let title = widestring("关于 WinTheme Auto");
+        let title = widestring("about WinTheme Auto");
         let mut parent_rc: RECT = std::mem::zeroed();
         GetWindowRect(parent, &mut parent_rc);
         let scale = dpi_scale_for_window(parent);
@@ -122,7 +122,7 @@ unsafe extern "system" fn about_wnd_proc(
                 let btn = CreateWindowExW(
                     0,
                     widestring("BUTTON").as_ptr(),
-                    widestring("关闭").as_ptr(),
+                    widestring("Close").as_ptr(),
                     0x40000000 | 0x10000000 | 0x00010000 | 0x0000000B,
                     x,
                     y,
@@ -232,15 +232,15 @@ unsafe fn paint_about(hwnd: HWND) {
         DrawTextW(hdc, title_w.as_ptr(), title_w.len() as i32, &mut title_rc, 0x0025);
 
         let lines: [&str; 9] = [
-            "Windows 11 浅色 / 深色主题自动切换工具",
-            &format!("架构：{} · 构建 {commit}", arch_label()),
-            "支持跟随日出日落（自动定位）与定时切换",
-            "特性：原生 Win11 卡片 UI · 单文件便携",
-            "作者：stephen-cusi",
-            "仓库：github.com/stephen-cusi/wintheme-auto",
-            "开源协议：MIT License",
-            "技术栈：Rust 2024 + Win32 原生界面",
-            "反馈/更新请访问 GitHub 仓库",
+            "Windows 11 Tool for Automatically Switching Between Light and Dark Themes",
+            &format!("Architecture:{} · Build {commit}", arch_label()),
+            "Supports tracking sunrise and sunset (automatic positioning) and scheduled switching",
+            "Features: Native Windows 11 card UI · Single-file portable version",
+            "Author: stephen-cusi",
+            "Warehouse：github.com/stephen-cusi/wintheme-auto",
+            "Open-Source Licenses：MIT License",
+            "Technology Stack：Rust 2024 + Win32 Native Interface",
+            "For feedback or updates, please visit the GitHub repository",
         ];
         let mut tm: TEXTMETRICW = std::mem::zeroed();
         GetTextMetricsW(hdc, &mut tm);

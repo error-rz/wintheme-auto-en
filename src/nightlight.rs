@@ -1,10 +1,10 @@
-/// Windows 夜间模式（Night Light）控制。
+///Windows Night Mode (Night Light) control.
 ///
-/// 直接操作 CloudStore 注册表二进制数据：
-/// - byte 18: 0x15 = 开启, 0x13 = 关闭
-/// - 开启时总长 43 字节（bytes 23-24 = 0x10 0x00）
-/// - 关闭时总长 41 字节
-/// - bytes 10-14: 自增计数器，每次改动 +1
+///Directly manipulate CloudStore registry binary data:
+///-byte 18: 0x15 = on, 0x13 = off
+///-Total length when enabled is 43 bytes (bytes 23-24 = 0x10 0x00)
+///-total length 41 bytes when closed
+///-bytes 10-14: self-increasing counter, +1 for each change
 
 use anyhow::{anyhow, Result};
 use winreg::enums::*;
@@ -16,7 +16,7 @@ fn open_key(writable: bool) -> Result<RegKey> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let flags = if writable { KEY_READ | KEY_WRITE } else { KEY_READ };
     hkcu.open_subkey_with_flags(REG_PATH, flags)
-        .map_err(|e| anyhow!("打不开 Night Light 注册表项: {e}"))
+        .map_err(|e| anyhow!("Can't open Night Light Registry key: {e}"))
 }
 
 pub fn is_enabled() -> Result<bool> {
@@ -35,9 +35,9 @@ pub fn set_enabled(enable: bool) -> Result<()> {
     }
 
     let new_data: Vec<u8> = if currently {
-        // 开 -> 关: 43 -> 41 字节
+        // On -> Off: 43 -> 41 bytes
         if old.len() < 43 {
-            return Err(anyhow!("注册表数据长度异常（{}），放弃修改", old.len()));
+            return Err(anyhow!("Registry data length abnormality ({}), abandon the modification", old.len()));
         }
         let mut d = vec![0u8; 41];
         d[0..22].copy_from_slice(&old[0..22]);
@@ -45,9 +45,9 @@ pub fn set_enabled(enable: bool) -> Result<()> {
         d[18] = 0x13;
         d
     } else {
-        // 关 -> 开: 41 -> 43 字节
+        // Off -> On: 41 -> 43 bytes
         if old.len() < 41 {
-            return Err(anyhow!("注册表数据长度异常（{}），放弃修改", old.len()));
+            return Err(anyhow!("Registry data length abnormality ({}), abandon the modification", old.len()));
         }
         let mut d = vec![0u8; 43];
         d[0..22].copy_from_slice(&old[0..22]);
@@ -59,7 +59,7 @@ pub fn set_enabled(enable: bool) -> Result<()> {
     };
 
     let mut final_data = new_data;
-    // 自增 bytes 10-14 的计数器
+    // Counter that increments from 10 to 14 bytes
     for i in 10..15 {
         if final_data[i] != 0xFF {
             final_data[i] += 1;
@@ -74,7 +74,7 @@ pub fn set_enabled(enable: bool) -> Result<()> {
             vtype: REG_BINARY,
         },
     )?;
-    crate::log(&format!("夜间模式已{}", if enable { "开启" } else { "关闭" }));
+    crate::log(&format!("Night mode is{}", if enturn onle { "turn on" } else { "closure" }));
     Ok(())
 }
 
