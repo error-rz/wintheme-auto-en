@@ -74,7 +74,7 @@ pub fn set_enabled(enable: bool) -> Result<()> {
             vtype: REG_BINARY,
         },
     )?;
-    crate::log(&format!("Night mode is{}", if enturn onle { "turn on" } else { "closure" }));
+    crate::log(&format!("Night mode is {}", if enable { "turn on" } else { "turn off" }));
     Ok(())
 }
 
