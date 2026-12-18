@@ -75,6 +75,14 @@ Restart the program after modifying the configuration to take effect.
 > If the system location switch is turned off or the device has no sensor, a prompt will be displayed on the interface and a "Open System Location Settings" button will be given.
 > **The program will not be stuck**; you can also fill in the longitude and latitude directly and it will be completely available offline.
 
+### Translations
+
+Choose a language from the **Language** selector in the main window. The selection is saved in `config.toml`.
+English and Simplified Chinese are included. To add another language, copy `translations\en.json` to
+`translations\<code>.json` beside the executable (for example, `translations\fr.json`), then change
+`language_code`, `language_name`, and the values in `strings`. Restart the app to load the new file.
+Missing translation keys fall back to English. The language JSON files are also included in the architecture ZIP packages.
+
 ## Build
 
 Just rely on a set of MSVC toolchains (both x64 and ARM64 are available, and Windows 10 / 11 can be built):

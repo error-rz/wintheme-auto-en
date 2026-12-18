@@ -162,9 +162,9 @@ pub fn notify_theme_changed(hwnd: HWND, is_dark: bool) {
         return;
     }
     let label = if is_dark {
-        "Switched to dark mode"
+        crate::i18n::text("notification.dark")
     } else {
-        "Switched to light mode"
+        crate::i18n::text("notification.light")
     };
     unsafe {
         let mut fwi: FLASHWINFO = std::mem::zeroed();
@@ -176,7 +176,7 @@ pub fn notify_theme_changed(hwnd: HWND, is_dark: bool) {
         FlashWindowEx(&fwi);
     }
     if let Some(Some(n)) = NOTIFIER.get() {
-        notify::show_raw(n, "WinTheme Auto", label);
+        notify::show_raw(n, &crate::i18n::text("notification.title"), &label);
     }
     log(label);
 }

@@ -33,6 +33,7 @@ windows-sys = { version = "0.61", features = [
 winreg = "0.55"
 chrono = "0.4"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 toml = "1.1"
 anyhow = "1"
 win32_notif = { git = "https://github.com/ahqsoftorg/win32_notif.git", branch = "master" }

@@ -17,6 +17,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use crate::theme_ui::{
     draw_owner_button, is_dark, muted_text_color, text_color, ui_font, win_brush,
 };
+use crate::i18n;
 use crate::win32::{apply_app_icon, apply_titlebar_and_corners, dpi_scale_for_window, open_url, widestring};
 
 static ABOUT_LINK_HOVER: AtomicBool = AtomicBool::new(false);
@@ -59,7 +60,7 @@ pub unsafe fn show_about_dialog(parent: HWND) {
         let _ = CLASS_REG.get_or_init(|| register_about_class());
         let hinst = GetModuleHandleW(ptr::null());
         let class_name = widestring("WinthemeAboutClass");
-        let title = widestring("about WinTheme Auto");
+        let title = widestring(&i18n::text("about.title"));
         let mut parent_rc: RECT = std::mem::zeroed();
         GetWindowRect(parent, &mut parent_rc);
         let scale = dpi_scale_for_window(parent);
@@ -122,7 +123,7 @@ unsafe extern "system" fn about_wnd_proc(
                 let btn = CreateWindowExW(
                     0,
                     widestring("BUTTON").as_ptr(),
-                    widestring("Close").as_ptr(),
+                    widestring(&i18n::text("about.close")).as_ptr(),
                     0x40000000 | 0x10000000 | 0x00010000 | 0x0000000B,
                     x,
                     y,
@@ -231,16 +232,19 @@ unsafe fn paint_about(hwnd: HWND) {
         SetTextColor(hdc, text_color());
         DrawTextW(hdc, title_w.as_ptr(), title_w.len() as i32, &mut title_rc, 0x0025);
 
-        let lines: [&str; 9] = [
-            "Windows 11 Tool for Automatically Switching Between Light and Dark Themes",
-            &format!("Architecture:{} · Build {commit}", arch_label()),
-            "Supports tracking sunrise and sunset (automatic positioning) and scheduled switching",
-            "Features: Native Windows 11 card UI · Single-file portable version",
-            "Author: stephen-cusi",
-            "Warehouse：github.com/stephen-cusi/wintheme-auto",
-            "Open-Source Licenses：MIT License",
-            "Technology Stack：Rust 2024 + Win32 Native Interface",
-            "For feedback or updates, please visit the GitHub repository",
+        let lines = [
+            i18n::text("about.description"),
+            i18n::format(
+                "about.architecture",
+                &[("architecture", arch_label()), ("build", commit)],
+            ),
+            i18n::text("about.supports"),
+            i18n::text("about.features"),
+            i18n::text("about.author"),
+            i18n::text("about.repository"),
+            i18n::text("about.license"),
+            i18n::text("about.technology"),
+            i18n::text("about.feedback"),
         ];
         let mut tm: TEXTMETRICW = std::mem::zeroed();
         GetTextMetricsW(hdc, &mut tm);

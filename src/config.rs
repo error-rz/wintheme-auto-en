@@ -9,6 +9,8 @@ use winreg::RegKey;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// Language selected in the main window (for example "en" or "zh").
+    pub language: String,
     /// Switch mode: "sun" (follow the sunrise and sunset) /"schedule" (timing) /"off" (pause, only manual control of the tray)
     pub mode: String,
 ///Latitude (-90~90). Automatically obtained via the system location API/IP when this key is omitted.
@@ -37,6 +39,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            language: "en".into(),
             mode: "sun".into(),
             latitude: None,
             longitude: None,
@@ -146,6 +149,7 @@ mod tests {
     #[test]
     fn partial_toml_uses_defaults() {
         let parsed: Config = toml::from_str("mode = \"schedule\"\nlight_time = \"08:00\"\n").unwrap();
+        assert_eq!(parsed.language, "en");
         assert_eq!(parsed.mode, "schedule");
         assert_eq!(parsed.light_time, "08:00");
         assert_eq!(parsed.dark_time, "19:00");

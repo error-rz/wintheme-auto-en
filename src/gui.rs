@@ -7,6 +7,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     SendMessageW, SetWindowTextW, ShowWindow, SW_HIDE, SW_SHOWNORMAL, WM_SETFONT,
 };
 
+use crate::i18n;
 use crate::state::{APP_STATE, CoordsSource};
 use crate::sun;
 use crate::theme::{self, Theme};
@@ -29,12 +30,14 @@ pub const ID_LBL_LIGHT: u32 = 206;
 pub const ID_LBL_DARK: u32 = 207;
 pub const ID_LBL_LATITUDE: u32 = 208;
 pub const ID_LBL_LONGITUDE: u32 = 209;
+pub const ID_LBL_LANGUAGE: u32 = 216;
 
 pub const ID_EDIT_LIGHT: u32 = 210;
 pub const ID_EDIT_DARK: u32 = 211;
 pub const ID_BTN_SAVE_TIME: u32 = 212;
 pub const ID_EDIT_LATITUDE: u32 = 214;
 pub const ID_EDIT_LONGITUDE: u32 = 215;
+pub const ID_CMB_LANGUAGE: u32 = 217;
 
 pub const ID_BTN_TOGGLE: u32 = 220;
 pub const ID_BTN_MODE_SUN: u32 = 221;
@@ -55,11 +58,16 @@ pub const ID_CHK_NOTIFICATIONS: u32 = 233;
 const WS_CHILD: u32 = 0x40000000;
 const WS_VISIBLE: u32 = 0x10000000;
 const WS_TABSTOP: u32 = 0x00010000;
+const WS_VSCROLL: u32 = 0x00200000;
 const SS_LEFT: u32 = 0x00000000;
 const SS_ICON: u32 = 0x00000003;
 const SS_CENTERIMAGE: u32 = 0x00000200;
 const BS_OWNERDRAW: u32 = 0x0000000B;
 const STM_SETICON: u32 = 0x0170;
+const CBS_DROPDOWNLIST: u32 = 0x0003;
+const CB_ADDSTRING: u32 = 0x0143;
+const CB_SETCURSEL: u32 = 0x014E;
+const CB_GETCURSEL: u32 = 0x0147;
 
 pub fn is_inside_card(id: u32) -> bool {
     matches!(
@@ -76,6 +84,8 @@ pub fn is_inside_card(id: u32) -> bool {
             | ID_LBL_NEXT
             | ID_LBL_LIGHT
             | ID_LBL_DARK
+            | ID_LBL_LATITUDE
+            | ID_LBL_LONGITUDE
             | ID_LBL_ICON
     )
 }
@@ -134,7 +144,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(30),
             inner_w - icon_sz - toggle_w - s(28),
             s(32),
-            "Current:--",
+            &i18n::text("theme.current"),
         );
         make_static(
             parent,
@@ -145,7 +155,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(66),
             inner_w - icon_sz - toggle_w - s(28),
             s(24),
-            "Mode:--",
+            &i18n::text("mode.placeholder"),
         );
         make_button(
             parent,
@@ -155,7 +165,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(43),
             toggle_w,
             toggle_h,
-            "Switch Now",
+            &i18n::text("button.switch_now"),
         );
 
         // ---- Card 2: Mode and time cards (y: 120 .. 310) ----
@@ -171,7 +181,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             pill_y,
             pill_w,
             pill_h,
-            "Follow the sunrise and sunset",
+            &i18n::text("mode.sun"),
         );
         make_button(
             parent,
@@ -181,7 +191,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             pill_y,
             pill_w,
             pill_h,
-            "Scheduled switching",
+            &i18n::text("mode.schedule"),
         );
         make_button(
             parent,
@@ -191,7 +201,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             pill_y,
             pill_w,
             pill_h,
-            "Pause manual",
+            &i18n::text("mode.off"),
         );
 
         let loc_btn_w = s(112);
@@ -212,7 +222,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             coord_y,
             lat_lbl_w,
             coord_h,
-            "Lat:",
+            &i18n::text("coordinates.latitude"),
         );
         let latitude_edit = make_edit(
             parent,
@@ -235,7 +245,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             coord_y,
             lon_lbl_w,
             coord_h,
-            "Lon:",
+            &i18n::text("coordinates.longitude"),
         );
         let longitude_edit = make_edit(
             parent,
@@ -259,7 +269,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(210),
             inner_w,
             s(24),
-            "Location:--",
+            &i18n::text("location.placeholder"),
         );
         let loc_btn = make_button(
             parent,
@@ -269,7 +279,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(182),
             loc_btn_w,
             s(30),
-            "Open location settings",
+            &i18n::text("location.open_settings"),
         );
         if !loc_btn.is_null() {
             ShowWindow(loc_btn, SW_HIDE);
@@ -284,7 +294,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(234),
             inner_w,
             s(24),
-            "Next action:--",
+            &i18n::text("next.placeholder"),
         );
 
         let row_y = s(258);
@@ -301,7 +311,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             row_y,
             lbl_w,
             s(30),
-            "Light color:",
+            &i18n::text("settings.light_color"),
         );
         make_edit(
             parent,
@@ -322,7 +332,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             row_y,
             lbl_w,
             s(30),
-            "Dark color:",
+            &i18n::text("settings.dark_color"),
         );
         make_edit(
             parent,
@@ -342,7 +352,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             row_y,
             save_w,
             s(30),
-            "save time",
+            &i18n::text("settings.save_time"),
         );
 
         // ---- Card 3: Preference Settings Switch Card (y: 322 .. 486) ----
@@ -355,7 +365,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(336),
             inner_w,
             sw_h,
-            "Start automatically at boot",
+            &i18n::text("settings.autostart"),
         );
         let sub_h = make_toggle(
             parent,
@@ -365,7 +375,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(372),
             inner_w - s(18),
             sw_h,
-            "Only runs in the tray background when booting",
+            &i18n::text("settings.start_minimized"),
         );
         if !sub_h.is_null() {
             let auto_on = APP_STATE
@@ -383,7 +393,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(408),
             inner_w,
             sw_h,
-            "Turn on night mode simultaneously when dark（Night Light）",
+            &i18n::text("settings.night_light"),
         );
         make_toggle(
             parent,
@@ -393,7 +403,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             s(444),
             inner_w,
             sw_h,
-            "Send system notification when switching themes",
+            &i18n::text("settings.notifications"),
         );
 
         // ---- Bottom tips and action bar (y: 498 .. 580) ----
@@ -404,9 +414,9 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             SS_LEFT,
             card_mx,
             s(498),
-            card_w,
+            card_w - s(210),
             s(22),
-            "Tip: Right-click the system tray icon to quickly switch",
+            &i18n::text("hint"),
         );
 
         let bar_y = s(530);
@@ -414,13 +424,13 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
         let gap = s(8);
         let btn_w = (card_w - gap * 4) / 5;
         let labels = [
-            (ID_BTN_CHECK, "refresh"),
-            (ID_BTN_OPEN_CFG, "Configuration file"),
-            (ID_BTN_ABOUT, "About"),
-            (ID_BTN_HIDE, "Hide"),
-            (ID_BTN_EXIT, "Exit"),
+            (ID_BTN_CHECK, "button.refresh"),
+            (ID_BTN_OPEN_CFG, "button.configuration"),
+            (ID_BTN_ABOUT, "button.about"),
+            (ID_BTN_HIDE, "button.hide"),
+            (ID_BTN_EXIT, "button.exit"),
         ];
-        for (idx, (id, text)) in labels.into_iter().enumerate() {
+        for (idx, (id, key)) in labels.into_iter().enumerate() {
             make_button(
                 parent,
                 hinst,
@@ -429,7 +439,53 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
                 bar_y,
                 btn_w,
                 bar_h,
-                text,
+                &i18n::text(key),
+            );
+        }
+
+        make_static(
+            parent,
+            hinst,
+            ID_LBL_LANGUAGE,
+            SS_LEFT | SS_CENTERIMAGE,
+            card_mx + card_w - s(198),
+            s(498),
+            s(58),
+            s(24),
+            &i18n::text("settings.language"),
+        );
+        let language_combo = make_combo(
+            parent,
+            hinst,
+            ID_CMB_LANGUAGE,
+            card_mx + card_w - s(136),
+            s(494),
+            s(128),
+            s(150),
+        );
+        let languages = i18n::available_languages();
+        let selected = i18n::selected_language();
+        let mut selected_index = 0usize;
+        for (index, language) in languages.iter().enumerate() {
+            let name = widestring(&language.language_name);
+            unsafe {
+                SendMessageW(
+                    language_combo,
+                    CB_ADDSTRING,
+                    0,
+                    name.as_ptr() as isize,
+                );
+            }
+            if language.language_code == selected {
+                selected_index = index;
+            }
+        }
+        unsafe {
+            SendMessageW(
+                language_combo,
+                CB_SETCURSEL,
+                selected_index as WPARAM,
+                0,
             );
         }
 
@@ -584,6 +640,36 @@ unsafe fn make_edit(
     }
 }
 
+unsafe fn make_combo(
+    parent: HWND,
+    hinst: HINSTANCE,
+    id: u32,
+    x: i32,
+    y: i32,
+    cx: i32,
+    cy: i32,
+) -> HWND {
+    let style = WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST;
+    unsafe {
+        let control = CreateWindowExW(
+            0,
+            widestring("COMBOBOX").as_ptr(),
+            ptr::null(),
+            style,
+            x,
+            y,
+            cx,
+            cy,
+            parent,
+            id as usize as HMENU,
+            hinst,
+            ptr::null(),
+        );
+        apply_ui_font(parent, control);
+        control
+    }
+}
+
 pub unsafe fn refresh_main_window(hwnd: HWND) {
     let Some(app) = APP_STATE.get() else {
         return;
@@ -605,13 +691,45 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
     let mode = cfg.mode.clone();
 
     unsafe {
+        let localized_controls = [
+            (ID_BTN_TOGGLE, "button.switch_now"),
+            (ID_BTN_MODE_SUN, "mode.sun"),
+            (ID_BTN_MODE_SCHED, "mode.schedule"),
+            (ID_BTN_MODE_OFF, "mode.off"),
+            (ID_LBL_LATITUDE, "coordinates.latitude"),
+            (ID_LBL_LONGITUDE, "coordinates.longitude"),
+            (ID_BTN_OPEN_LOCATION_SETTINGS, "location.open_settings"),
+            (ID_LBL_LIGHT, "settings.light_color"),
+            (ID_LBL_DARK, "settings.dark_color"),
+            (ID_BTN_SAVE_TIME, "settings.save_time"),
+            (ID_CHK_AUTOSTART, "settings.autostart"),
+            (ID_CHK_START_MINIMIZED, "settings.start_minimized"),
+            (ID_CHK_NIGHT_LIGHT, "settings.night_light"),
+            (ID_CHK_NOTIFICATIONS, "settings.notifications"),
+            (ID_LBL_HINT, "hint"),
+            (ID_BTN_CHECK, "button.refresh"),
+            (ID_BTN_OPEN_CFG, "button.configuration"),
+            (ID_BTN_ABOUT, "button.about"),
+            (ID_BTN_HIDE, "button.hide"),
+            (ID_BTN_EXIT, "button.exit"),
+            (ID_LBL_LANGUAGE, "settings.language"),
+        ];
+        for (id, key) in localized_controls {
+            if let Some(control) = hwnd_opt(hwnd, id) {
+                SetWindowTextW(control, widestring(&i18n::text(key)).as_ptr());
+            }
+        }
+
         let cur_theme = theme::get_theme().unwrap_or(Theme::Light);
         let theme_text = match cur_theme {
-            Theme::Light => "Light mode",
-            Theme::Dark => "Dark mode",
+            Theme::Light => i18n::text("theme.light"),
+            Theme::Dark => i18n::text("theme.dark"),
         };
         if let Some(h) = hwnd_opt(hwnd, ID_LBL_THEME) {
-            SetWindowTextW(h, widestring(&format!("Current: {theme_text}")).as_ptr());
+            SetWindowTextW(
+                h,
+                widestring(&i18n::format("theme.current", &[("theme", &theme_text)])).as_ptr(),
+            );
         }
 
         if let Some(icon_h) = hwnd_opt(hwnd, ID_LBL_ICON) {
@@ -625,16 +743,21 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
         if let Some(h) = hwnd_opt(hwnd, ID_LBL_MODE) {
             let line = match mode.as_str() {
                 "sun" => match sun_cache {
-                    Some(s) => format!(
-                        "Follow sunrise/sunset · Sunrise {} · Sunset {}",
-                        fmt_hm(s.sunrise),
-                        fmt_hm(s.sunset)
+                    Some(s) => i18n::format(
+                        "mode.sun_summary",
+                        &[
+                            ("sunrise", &fmt_hm(s.sunrise)),
+                            ("sunset", &fmt_hm(s.sunset)),
+                        ],
                     ),
-                    None => "Follow sunrise/sunset (calculating...)".into(),
+                    None => i18n::text("mode.sun_calculating"),
                 },
-                "schedule" => format!("Scheduled switching · Light {} · Dark {}", cfg.light_time, cfg.dark_time),
-                "off" => "Paused automatic switching (manual control)".into(),
-                other => format!("Mode: {other}"),
+                "schedule" => i18n::format(
+                    "mode.schedule_summary",
+                    &[("light", &cfg.light_time), ("dark", &cfg.dark_time)],
+                ),
+                "off" => i18n::text("mode.paused"),
+                other => i18n::format("mode.unknown", &[("mode", other)]),
             };
             SetWindowTextW(h, widestring(&line).as_ptr());
         }
@@ -644,28 +767,37 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
                 || edit_has_text(hwnd, ID_EDIT_LONGITUDE);
 
             let loc_line = match manual_coordinates(hwnd) {
-                Some((lat, lon)) => {
-                    format!("Location: {lat:.2}°, {lon:.2}°（Manual configuration）")
-                }
-                None if manual_text_present => {
-                    "Location: Enter both coordinates (lat -90..90, lon -180..180)".into()
-                }
+                Some((lat, lon)) => i18n::format(
+                    "location.manual",
+                    &[
+                        ("latitude", &format!("{lat:.2}")),
+                        ("longitude", &format!("{lon:.2}")),
+                    ],
+                ),
+                None if manual_text_present => i18n::text("location.invalid"),
                 None => match coords {
                     Some((lat, lon)) => {
                         let src = match coords_source {
-                            CoordsSource::Config => "Manual configuration",
-                            CoordsSource::System => "System location",
-                            CoordsSource::CachedFile => "Previous cache",
-                            CoordsSource::None => "Unknown",
+                            CoordsSource::Config => i18n::text("location.manual_source"),
+                            CoordsSource::System => i18n::text("location.system"),
+                            CoordsSource::CachedFile => i18n::text("location.cached"),
+                            CoordsSource::None => i18n::text("location.unknown"),
                         };
-                        format!("Location: {lat:.2}°, {lon:.2}°（{src}）")
+                        i18n::format(
+                            "location.source",
+                            &[
+                                ("latitude", &format!("{lat:.2}")),
+                                ("longitude", &format!("{lon:.2}")),
+                                ("source", &src),
+                            ],
+                        )
                     }
                     None => match location_status.as_deref() {
-                        Some("Disabled") => "Location: System location permissions not enabled".into(),
-                        Some("NotAvailable") => "Location: Location service unavailable, can be filled manually in config.toml".into(),
-                        Some(_) => "Location: Failed to fetch, please click the refresh button on the right to try again".into(),
-                        None if fetching_coords => "Location: Fetching system location...".into(),
-                        None => "Location: Not yet fetched".into(),
+                        Some("Disabled") => i18n::text("location.disabled"),
+                        Some("NotAvailable") => i18n::text("location.unavailable"),
+                        Some(_) => i18n::text("location.failed"),
+                        None if fetching_coords => i18n::text("location.fetching"),
+                        None => i18n::text("location.not_fetched"),
                     },
                 },
             };
@@ -684,11 +816,11 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
             let next_line = match mode.as_str() {
                 "sun" => match sun_cache {
                     Some(s) => next_action_sun(now, &s),
-                    None => "Next action: Waiting for location information".into(),
+                    None => i18n::text("next.waiting_location"),
                 },
                 "schedule" => next_action_sched(now, &cfg.light_time, &cfg.dark_time),
-                "off" => "Next action: Paused (manual switching only)".into(),
-                _ => "Next action: --".into(),
+                "off" => i18n::text("next.paused"),
+                _ => i18n::text("next.unknown"),
             };
             SetWindowTextW(h, widestring(&next_line).as_ptr());
         }
@@ -709,9 +841,9 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
         if let Some(h) = hwnd_opt(hwnd, ID_LBL_HINT) {
             SetWindowTextW(
                 h,
-                widestring(&format!(
-                    "Check every {} seconds · Right-click system tray icon for quick switching",
-                    cfg.check_interval_secs
+                widestring(&i18n::format(
+                    "hint.interval",
+                    &[("seconds", &cfg.check_interval_secs.to_string())],
                 ))
                 .as_ptr(),
             );
@@ -750,6 +882,15 @@ fn edit_has_text(parent: HWND, id: u32) -> bool {
     unsafe { GetWindowTextW(h, buf.as_mut_ptr(), buf.len() as i32) > 0 }
 }
 
+pub fn selected_language(parent: HWND) -> Option<String> {
+    let control = hwnd_opt(parent, ID_CMB_LANGUAGE)?;
+    let index = unsafe { SendMessageW(control, CB_GETCURSEL, 0, 0) };
+    if index < 0 {
+        return None;
+    }
+    i18n::language_code_at(index as usize)
+}
+
 pub fn manual_coordinates(hwnd: HWND) -> Option<(f64, f64)> {
     let latitude = read_edit_f64(hwnd, ID_EDIT_LATITUDE)?;
     let longitude = read_edit_f64(hwnd, ID_EDIT_LONGITUDE)?;
@@ -772,40 +913,43 @@ fn fmt_hm(h: f64) -> String {
 fn next_action_sun(now: NaiveTime, st: &sun::SunTimes) -> String {
     let nh = now.hour() as f64 + now.minute() as f64 / 60.0;
     if st.always_light {
-        return "Next action: Polar day (always light)".into();
+        return i18n::text("next.polar_day");
     }
     if st.always_dark {
-        return "Next action: Polar night (always dark)".into();
+        return i18n::text("next.polar_night");
     }
     if nh < st.sunrise {
-        format!("Next action: {} switch to light", fmt_hm(st.sunrise))
+        i18n::format("next.switch_light", &[("time", &fmt_hm(st.sunrise))])
     } else if nh < st.sunset {
-        format!("Next action: {} switch to dark", fmt_hm(st.sunset))
+        i18n::format("next.switch_dark", &[("time", &fmt_hm(st.sunset))])
     } else {
-        format!("Next action: Tomorrow {} switch to light", fmt_hm(st.sunrise))
+        i18n::format(
+            "next.tomorrow_switch_light",
+            &[("time", &fmt_hm(st.sunrise))],
+        )
     }
 }
 
 fn next_action_sched(now: NaiveTime, light_s: &str, dark_s: &str) -> String {
     let Ok(lt) = crate::state::parse_hm(light_s) else {
-        return "Next action: Please check time format".into();
+        return i18n::text("next.invalid_time");
     };
     let Ok(dt) = crate::state::parse_hm(dark_s) else {
-        return "Next action: Please check time format".into();
+        return i18n::text("next.invalid_time");
     };
     if lt <= dt {
         if now < lt {
-            format!("Next action: {light_s} switch to light")
+            i18n::format("next.switch_light", &[("time", light_s)])
         } else if now < dt {
-            format!("Next action: {dark_s} switch to dark")
+            i18n::format("next.switch_dark", &[("time", dark_s)])
         } else {
-            format!("Next action: Tomorrow {light_s} switch to light")
+            i18n::format("next.tomorrow_switch_light", &[("time", light_s)])
         }
     } else if now < dt {
-        format!("Next action: {dark_s} switch to dark")
+        i18n::format("next.switch_dark", &[("time", dark_s)])
     } else if now < lt {
-        format!("Next action: {light_s} switch to light")
+        i18n::format("next.switch_light", &[("time", light_s)])
     } else {
-        format!("Next action: Tomorrow {dark_s} switch to dark")
+        i18n::format("next.tomorrow_switch_dark", &[("time", dark_s)])
     }
 }

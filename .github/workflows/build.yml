@@ -56,14 +56,22 @@ jobs:
       - name: Rename binary
         shell: pwsh
         run: |
-          Copy-Item "target/${{ matrix.target }}/release/wintheme-auto.exe" `
-            "target/${{ matrix.target }}/release/wintheme-auto-${{ matrix.arch }}.exe"
+          $releaseDir = "target\${{ matrix.target }}\release"
+          $exe = "$releaseDir\wintheme-auto-${{ matrix.arch }}.exe"
+          Copy-Item "$releaseDir\wintheme-auto.exe" $exe
+          Copy-Item "translations" "$releaseDir\translations" -Recurse -Force
+          Push-Location $releaseDir
+          Compress-Archive -Path "wintheme-auto-${{ matrix.arch }}.exe", "translations" `
+            -DestinationPath "wintheme-auto-${{ matrix.arch }}.zip" -Force
+          Pop-Location
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: wintheme-auto-${{ matrix.arch }}
-          path: target/${{ matrix.target }}/release/wintheme-auto-${{ matrix.arch }}.exe
+          path: |
+            target/${{ matrix.target }}/release/wintheme-auto-${{ matrix.arch }}.exe
+            target/${{ matrix.target }}/release/wintheme-auto-${{ matrix.arch }}.zip
           if-no-files-found: error
 
   # Single rolling release: Each time a commit is pushed to `main`, the same release is updated (with the tag set to `rolling`),
@@ -94,7 +102,9 @@ jobs:
           name: WinTheme Auto (rolling)
           overwrite_files: true
           prerelease: true
-          files: dist/*.exe
+          files: |
+            dist/*.exe
+            dist/*.zip
           body: |
             Rolling build from `main`.
 

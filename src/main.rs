@@ -6,6 +6,7 @@ mod config;
 mod geo;
 mod gui;
 mod icon;
+mod i18n;
 mod nightlight;
 mod notify;
 mod state;
@@ -83,10 +84,8 @@ fn main() -> anyhow::Result<()> {
                 ShowWindow(existing, SW_SHOWNORMAL);
                 SetForegroundWindow(existing);
             } else {
-                let msg = widestring(
-                    "WinTheme Auto is already running. Please do not open it again.\nIf you need to restart it, please exit the old instance from the system tray.",
-                );
-                let cap = widestring("WinTheme Auto");
+                let msg = widestring(&i18n::text("app.already_running"));
+                let cap = widestring(&i18n::text("notification.title"));
                 MessageBoxW(
                     ptr::null_mut(),
                     msg.as_ptr(),
@@ -101,6 +100,9 @@ fn main() -> anyhow::Result<()> {
 
     let silent = args.iter().any(|a| a == "--silent");
     let cfg = config::load()?;
+    if let Err(error) = i18n::select_language(&cfg.language) {
+        log(&format!("Could not load configured language: {error}"));
+    }
     let _ = NOTIFIER.set(notify::init());
     CHK_AUTOSTART.store(cfg.auto_start, Ordering::Relaxed);
     CHK_START_MINIMIZED.store(cfg.start_minimized, Ordering::Relaxed);
@@ -158,10 +160,12 @@ fn run_event_loop() -> anyhow::Result<()> {
 
         let hinst = GetModuleHandleW(ptr::null());
         let class_name = widestring("WinthemeAutoClass");
-        let title = widestring(&format!(
-            "WinTheme Auto v{}-{}",
-            env!("CARGO_PKG_VERSION"),
-            build_commit()
+        let title = widestring(&i18n::format(
+            "app.title",
+            &[
+                ("version", env!("CARGO_PKG_VERSION")),
+                ("build", build_commit()),
+            ],
         ));
         let mut wc: WNDCLASSW = std::mem::zeroed();
         wc.lpfnWndProc = Some(wnd_proc);
@@ -443,6 +447,9 @@ unsafe extern "system" fn wnd_proc(
                         apply_manual_location_from_edits(hwnd);
                         refresh_ui(hwnd);
                     }
+                    gui::ID_CMB_LANGUAGE if notify_code == 1 => {
+                        set_language_from_control(hwnd);
+                    }
                     gui::ID_BTN_TOGGLE => {
                         tray::handle_menu_cmd(hwnd, tray::ID_TOGGLE);
                         refresh_ui(hwnd);
@@ -637,6 +644,25 @@ fn apply_manual_location_from_edits(hwnd: HWND) {
     if let Err(error) = tick_unlocked() {
         log(&format!("Manual location recalculation failed: {error}"));
     }
+}
+
+fn set_language_from_control(hwnd: HWND) {
+    let Some(language) = gui::selected_language(hwnd) else {
+        return;
+    };
+    if let Err(error) = i18n::select_language(&language) {
+        log(&format!("Language change failed: {error}"));
+        return;
+    }
+    if let Some(app) = APP_STATE.get()
+        && let Ok(mut state) = app.lock()
+    {
+        state.cfg.language = language;
+        if let Err(error) = config::save(&state.cfg) {
+            log(&format!("Language preference save failed: {error}"));
+        }
+    }
+    refresh_ui(hwnd);
 }
 
 fn on_autostart_clicked() {

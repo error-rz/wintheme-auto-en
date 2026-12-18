@@ -23,6 +23,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use crate::config;
 use crate::icon;
+use crate::i18n;
 use crate::state::{APP_STATE, CoordsSource, log, mark_manual_override, sync_night_light};
 use crate::theme::{self, Theme};
 use crate::theme_ui::{is_dark, menu_font};
@@ -91,21 +92,27 @@ pub unsafe fn update_tooltip(hwnd: HWND) {
     let (mode, cur) = if let Some(s) = APP_STATE.get() {
         let st = s.lock().unwrap();
         let mode = match st.cfg.mode.as_str() {
-            "sun" => "Follow the sunrise and sunset",
-            "schedule" => "Scheduled switching",
-            "off" => "Suspended",
-            _ => "unknown",
+            "sun" => i18n::text("tray.mode_sun"),
+            "schedule" => i18n::text("tray.mode_schedule"),
+            "off" => i18n::text("tray.mode_off"),
+            _ => i18n::text("tray.mode_unknown"),
         };
         (
             mode,
             theme::get_theme()
-                .map(|t| if t == Theme::Light { "Light-colored" } else { "Dark" })
-                .unwrap_or("?"),
+                .map(|t| {
+                    if t == Theme::Light {
+                        i18n::text("tray.theme_light")
+                    } else {
+                        i18n::text("tray.theme_dark")
+                    }
+                })
+                .unwrap_or_else(|_| i18n::text("tray.theme_unknown")),
         )
     } else {
-        ("?", "?")
+        (i18n::text("tray.mode_unknown"), i18n::text("tray.theme_unknown"))
     };
-    let tip = format!("WinThemeAuto｜model:{mode}|Current:{cur}");
+    let tip = i18n::format("tray.tooltip", &[("mode", &mode), ("theme", &cur)]);
     unsafe {
         let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
         nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
@@ -171,13 +178,13 @@ pub unsafe fn show_menu(hwnd: HWND) -> Option<u32> {
     let items = vec![
         MenuItem {
             id: ID_LIGHT,
-            text: "switch to light color".into(),
+            text: i18n::text("tray.switch_light"),
             separator: false,
             checked: cur == Some(Theme::Light),
         },
         MenuItem {
             id: ID_DARK,
-            text: "switch to dark".into(),
+            text: i18n::text("tray.switch_dark"),
             separator: false,
             checked: cur == Some(Theme::Dark),
         },
@@ -189,19 +196,19 @@ pub unsafe fn show_menu(hwnd: HWND) -> Option<u32> {
         },
         MenuItem {
             id: ID_MODE_SUN,
-            text: "Mode: follow sunrise and sunset".into(),
+            text: i18n::text("tray.menu_mode_sun"),
             separator: false,
             checked: mode == "sun",
         },
         MenuItem {
             id: ID_MODE_SCHED,
-            text: "Mode: scheduled switching".into(),
+            text: i18n::text("tray.menu_mode_schedule"),
             separator: false,
             checked: mode == "schedule",
         },
         MenuItem {
             id: ID_OFF,
-            text: "Mode: pause(Manual)".into(),
+            text: i18n::text("tray.menu_mode_off"),
             separator: false,
             checked: mode == "off",
         },
@@ -213,13 +220,13 @@ pub unsafe fn show_menu(hwnd: HWND) -> Option<u32> {
         },
         MenuItem {
             id: ID_CHECK,
-            text: "Refresh Location and Timezone".into(),
+            text: i18n::text("tray.refresh"),
             separator: false,
             checked: false,
         },
         MenuItem {
             id: ID_CONFIG,
-            text: "Open Configuration File".into(),
+            text: i18n::text("tray.configuration"),
             separator: false,
             checked: false,
         },
@@ -231,7 +238,7 @@ pub unsafe fn show_menu(hwnd: HWND) -> Option<u32> {
         },
         MenuItem {
             id: ID_EXIT,
-            text: "Exit".into(),
+            text: i18n::text("tray.exit"),
             separator: false,
             checked: false,
         },
