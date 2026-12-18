@@ -3,8 +3,8 @@ use std::ptr;
 use windows_sys::Win32::Foundation::{HINSTANCE, HWND, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{BeginPaint, EndPaint};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, ES_AUTOHSCROLL, GetClientRect, GetDlgItem, HMENU, SendMessageW,
-    SetWindowTextW, ShowWindow, SW_HIDE, SW_SHOWNORMAL, WM_SETFONT,
+    CreateWindowExW, ES_AUTOHSCROLL, GetClientRect, GetDlgItem, GetWindowTextW, HMENU,
+    SendMessageW, SetWindowTextW, ShowWindow, SW_HIDE, SW_SHOWNORMAL, WM_SETFONT,
 };
 
 use crate::state::{APP_STATE, CoordsSource};
@@ -27,12 +27,14 @@ pub const ID_LBL_NEXT: u32 = 204;
 pub const ID_LBL_HINT: u32 = 205;
 pub const ID_LBL_LIGHT: u32 = 206;
 pub const ID_LBL_DARK: u32 = 207;
+pub const ID_LBL_LATITUDE: u32 = 208;
+pub const ID_LBL_LONGITUDE: u32 = 209;
 
 pub const ID_EDIT_LIGHT: u32 = 210;
 pub const ID_EDIT_DARK: u32 = 211;
-pub const ID_EDIT_LATITUDE: u32 = 212;
-pub const ID_EDIT_LONGITUDE: u32 = 213;
 pub const ID_BTN_SAVE_TIME: u32 = 212;
+pub const ID_EDIT_LATITUDE: u32 = 214;
+pub const ID_EDIT_LONGITUDE: u32 = 215;
 
 pub const ID_BTN_TOGGLE: u32 = 220;
 pub const ID_BTN_MODE_SUN: u32 = 221;
@@ -191,6 +193,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
         let coord_h = s(24);
         let coord_gap = s(10);
         let coord_inner_w = inner_w - loc_btn_w - s(10) - lat_lbl_w - lon_lbl_w - coord_gap;
+        let coord_edit_w = coord_inner_w / 2;
 
         make_static(
             parent,
@@ -209,7 +212,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             ID_EDIT_LATITUDE,
             inner_mx + lat_lbl_w,
             coord_y,
-            coord_inner_w,
+            coord_edit_w,
             coord_h,
         );
         make_static(
@@ -217,7 +220,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             hinst,
             ID_LBL_LONGITUDE,
             SS_LEFT,
-            inner_mx + lat_lbl_w + coord_inner_w + coord_gap,
+            inner_mx + lat_lbl_w + coord_edit_w + coord_gap,
             coord_y,
             lon_lbl_w,
             coord_h,
@@ -227,9 +230,9 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             parent,
             hinst,
             ID_EDIT_LONGITUDE,
-            inner_mx + lat_lbl_w + coord_inner_w + coord_gap + lon_lbl_w,
+            inner_mx + lat_lbl_w + coord_edit_w + coord_gap + lon_lbl_w,
             coord_y,
-            coord_inner_w - lon_lbl_w - coord_gap,
+            coord_edit_w,
             coord_h,
         );
 
@@ -238,8 +241,9 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             hinst,
             ID_LBL_LOCATION,
             SS_LEFT,
-            inner_mx + lat_lbl_w + coord_inner_w + coord_gap + lon_lbl_w + (coord_inner_w - lon_lbl_w - coord_gap),
-            s(24),
+            inner_mx,
+            s(210),
+            inner_w,
             s(24),
             "Location:--",
         );
@@ -263,7 +267,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             ID_LBL_NEXT,
             SS_LEFT,
             inner_mx,
-            s(218),
+            s(234),
             inner_w,
             s(24),
             "Next action:--",
@@ -622,31 +626,8 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
         }
 
         if let Some(h) = hwnd_opt(hwnd, ID_LBL_LOCATION) {
-            // Try to get manual coordinates from GUI edit controls first
-            let manual_lat: Option<f64> = if let Some(lat_h) = hwnd_opt(hwnd, ID_EDIT_LATITUDE) {
-                let mut buf = [0u8; 256];
-                let len = unsafe { SendMessageW(lat_h, WM_GETTEXT, buf.len() as WPARAM, buf.as_ptr() as LPARAM) };
-                if len > 0 {
-                    let text = String::from_utf8_lossy(&buf[..len as usize - 1]).trim().to_string();
-                    text.parse().ok()
-                } else {
-                    None
-                }
-            } else {
-                None
-            };
-            let manual_lon: Option<f64> = if let Some(lon_h) = hwnd_opt(hwnd, ID_EDIT_LONGITUDE) {
-                let mut buf = [0u8; 256];
-                let len = unsafe { SendMessageW(lon_h, WM_GETTEXT, buf.len() as WPARAM, buf.as_ptr() as LPARAM) };
-                if len > 0 {
-                    let text = String::from_utf8_lossy(&buf[..len as usize - 1]).trim().to_string();
-                    text.parse().ok()
-                } else {
-                    None
-                }
-            } else {
-                None
-            };
+            let manual_lat = read_edit_f64(hwnd, ID_EDIT_LATITUDE);
+            let manual_lon = read_edit_f64(hwnd, ID_EDIT_LONGITUDE);
 
             let loc_line = if let Some(lat) = manual_lat {
                 let lon = manual_lon.unwrap_or(0.0);
@@ -731,6 +712,19 @@ unsafe fn send_message_enable(h: HWND, enable: bool) {
 fn hwnd_opt(parent: HWND, id: u32) -> Option<HWND> {
     let h = unsafe { GetDlgItem(parent, id as i32) };
     if h.is_null() { None } else { Some(h) }
+}
+
+fn read_edit_f64(parent: HWND, id: u32) -> Option<f64> {
+    let h = hwnd_opt(parent, id)?;
+    let mut buf = [0u16; 128];
+    let len = unsafe { GetWindowTextW(h, buf.as_mut_ptr(), buf.len() as i32) };
+    if len <= 0 {
+        return None;
+    }
+    String::from_utf16_lossy(&buf[..len as usize])
+        .trim()
+        .parse()
+        .ok()
 }
 
 fn fmt_hm(h: f64) -> String {
