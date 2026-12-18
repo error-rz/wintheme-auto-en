@@ -30,6 +30,8 @@ pub const ID_LBL_DARK: u32 = 207;
 
 pub const ID_EDIT_LIGHT: u32 = 210;
 pub const ID_EDIT_DARK: u32 = 211;
+pub const ID_EDIT_LATITUDE: u32 = 212;
+pub const ID_EDIT_LONGITUDE: u32 = 213;
 pub const ID_BTN_SAVE_TIME: u32 = 212;
 
 pub const ID_BTN_TOGGLE: u32 = 220;
@@ -183,14 +185,61 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
         );
 
         let loc_btn_w = s(112);
+        let lat_lbl_w = s(40);
+        let lon_lbl_w = s(40);
+        let coord_y = s(186);
+        let coord_h = s(24);
+        let coord_gap = s(10);
+        let coord_inner_w = inner_w - loc_btn_w - s(10) - lat_lbl_w - lon_lbl_w - coord_gap;
+
+        make_static(
+            parent,
+            hinst,
+            ID_LBL_LATITUDE,
+            SS_LEFT,
+            inner_mx,
+            coord_y,
+            lat_lbl_w,
+            coord_h,
+            "Lat:",
+        );
+        make_edit(
+            parent,
+            hinst,
+            ID_EDIT_LATITUDE,
+            inner_mx + lat_lbl_w,
+            coord_y,
+            coord_inner_w,
+            coord_h,
+        );
+        make_static(
+            parent,
+            hinst,
+            ID_LBL_LONGITUDE,
+            SS_LEFT,
+            inner_mx + lat_lbl_w + coord_inner_w + coord_gap,
+            coord_y,
+            lon_lbl_w,
+            coord_h,
+            "Lon:",
+        );
+        make_edit(
+            parent,
+            hinst,
+            ID_EDIT_LONGITUDE,
+            inner_mx + lat_lbl_w + coord_inner_w + coord_gap + lon_lbl_w,
+            coord_y,
+            coord_inner_w - lon_lbl_w - coord_gap,
+            coord_h,
+        );
+
         make_static(
             parent,
             hinst,
             ID_LBL_LOCATION,
             SS_LEFT,
-            inner_mx,
-            s(186),
-            inner_w - loc_btn_w - s(10),
+            inner_mx + lat_lbl_w + coord_inner_w + coord_gap + lon_lbl_w + (coord_inner_w - lon_lbl_w - coord_gap),
+            s(24),
             s(24),
             "Location:--",
         );
@@ -573,28 +622,63 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
         }
 
         if let Some(h) = hwnd_opt(hwnd, ID_LBL_LOCATION) {
-            let loc_line = match coords {
-                Some((lat, lon)) => {
-                    let src = match coords_source {
-                        CoordsSource::Config => "Manual configuration",
-                        CoordsSource::System => "System location",
-                        CoordsSource::CachedFile => "Previous cache",
-                        CoordsSource::None => "Unknown",
-                    };
-                    format!("Location: {lat:.2}°, {lon:.2}°（{src}）")
+            // Try to get manual coordinates from GUI edit controls first
+            let manual_lat: Option<f64> = if let Some(lat_h) = hwnd_opt(hwnd, ID_EDIT_LATITUDE) {
+                let mut buf = [0u8; 256];
+                let len = unsafe { SendMessageW(lat_h, WM_GETTEXT, buf.len() as WPARAM, buf.as_ptr() as LPARAM) };
+                if len > 0 {
+                    let text = String::from_utf8_lossy(&buf[..len as usize - 1]).trim().to_string();
+                    text.parse().ok()
+                } else {
+                    None
                 }
-                None => match location_status.as_deref() {
-                    Some("Disabled") => "Location: System location permissions not enabled".into(),
-                    Some("NotAvailable") => "Location: Location service unavailable, can be filled manually in config.toml".into(),
-                    Some(_) => "Location: Failed to fetch, please click the refresh button on the right to try again".into(),
-                    None if fetching_coords => "Location: Fetching system location...".into(),
-                    None => "Location: Not yet fetched".into(),
-                },
+            } else {
+                None
+            };
+            let manual_lon: Option<f64> = if let Some(lon_h) = hwnd_opt(hwnd, ID_EDIT_LONGITUDE) {
+                let mut buf = [0u8; 256];
+                let len = unsafe { SendMessageW(lon_h, WM_GETTEXT, buf.len() as WPARAM, buf.as_ptr() as LPARAM) };
+                if len > 0 {
+                    let text = String::from_utf8_lossy(&buf[..len as usize - 1]).trim().to_string();
+                    text.parse().ok()
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
+            let loc_line = if let Some(lat) = manual_lat {
+                let lon = manual_lon.unwrap_or(0.0);
+                let src = if manual_lon.is_some() { "Manual configuration" } else { "Manual latitude only" };
+                format!("Location: {lat:.2}°, {lon:.2}°（{src}）")
+            } else {
+                let loc_line = match coords {
+                    Some((lat, lon)) => {
+                        let src = match coords_source {
+                            CoordsSource::Config => "Manual configuration",
+                            CoordsSource::System => "System location",
+                            CoordsSource::CachedFile => "Previous cache",
+                            CoordsSource::None => "Unknown",
+                        };
+                        format!("Location: {lat:.2}°, {lon:.2}°（{src}）")
+                    }
+                    None => match location_status.as_deref() {
+                        Some("Disabled") => "Location: System location permissions not enabled".into(),
+                        Some("NotAvailable") => "Location: Location service unavailable, can be filled manually in config.toml".into(),
+                        Some(_) => "Location: Failed to fetch, please click the refresh button on the right to try again".into(),
+                        None if fetching_coords => "Location: Fetching system location...".into(),
+                        None => "Location: Not yet fetched".into(),
+                    },
+                };
+                loc_line
             };
             SetWindowTextW(h, widestring(&loc_line).as_ptr());
 
             if let Some(btn) = hwnd_opt(hwnd, ID_BTN_OPEN_LOCATION_SETTINGS) {
-                let show_btn = coords.is_none() && location_status.as_deref() == Some("Disabled");
+                // Show button only when no manual coordinates are set AND system location is disabled
+                let has_manual = manual_lat.is_some() || manual_lon.is_some();
+                let show_btn = !has_manual && location_status.as_deref() == Some("Disabled");
                 ShowWindow(btn, if show_btn { SW_SHOWNORMAL } else { SW_HIDE });
             }
         }
