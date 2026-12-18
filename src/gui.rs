@@ -113,8 +113,19 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
         })
         .unwrap_or((None, None));
 
+    let mut client = RECT {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    if GetClientRect(parent, &mut client) == 0 {
+        crate::state::log("GetClientRect failed while laying out the main window");
+        return;
+    }
+
     let card_mx = s(18);
-    let card_w = s(BASE_W - 36);
+    let card_w = client.right - client.left - card_mx * 2;
     let inner_mx = card_mx + s(18);
     let inner_w = card_w - s(36);
 

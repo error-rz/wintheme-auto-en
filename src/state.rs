@@ -4,7 +4,10 @@ use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
+use windows_sys::Win32::System::Time::{
+    GetTimeZoneInformation, TIME_ZONE_ID_DAYLIGHT, TIME_ZONE_ID_INVALID, TIME_ZONE_ID_STANDARD,
+    TIME_ZONE_INFORMATION,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FLASHW_ALL, FLASHWINFO, FlashWindowEx, PostMessageW, WM_APP,
 };
@@ -98,13 +101,30 @@ pub fn fetch_system_timezone() -> anyhow::Result<f64> {
     unsafe {
         let mut tzi: TIME_ZONE_INFORMATION = std::mem::zeroed();
         let ret = GetTimeZoneInformation(&mut tzi);
-        if ret == 0xFFFF_FFFF {
+        if ret == TIME_ZONE_ID_INVALID {
             return Err(anyhow!("GetTimeZoneInformation return INVALID"));
         }
-        let bias_min = tzi.Bias;
-        let dst_min = if ret == 1 { tzi.DaylightBias } else { 0 };
-        Ok(-((bias_min + dst_min) as f64) / 60.0)
+        Ok(timezone_offset_hours(
+            tzi.Bias,
+            tzi.StandardBias,
+            tzi.DaylightBias,
+            ret,
+        ))
     }
+}
+
+fn timezone_offset_hours(
+    bias: i32,
+    standard_bias: i32,
+    daylight_bias: i32,
+    time_zone_id: u32,
+) -> f64 {
+    let active_bias = match time_zone_id {
+        TIME_ZONE_ID_STANDARD => standard_bias,
+        TIME_ZONE_ID_DAYLIGHT => daylight_bias,
+        _ => 0,
+    };
+    -((bias + active_bias) as f64) / 60.0
 }
 
 pub fn normalize_hm_input(raw: &str) -> String {
@@ -425,6 +445,18 @@ mod tests {
         assert_eq!(
             eval_schedule(NaiveTime::from_hms_opt(12, 0, 0).unwrap(), light, dark),
             Theme::Dark
+        );
+    }
+
+    #[test]
+    fn timezone_offset_applies_only_the_active_daylight_bias() {
+        assert_eq!(
+            timezone_offset_hours(-60, 0, -60, TIME_ZONE_ID_STANDARD),
+            1.0
+        );
+        assert_eq!(
+            timezone_offset_hours(-60, 0, -60, TIME_ZONE_ID_DAYLIGHT),
+            2.0
         );
     }
 }
