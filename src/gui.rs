@@ -468,26 +468,22 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
         let mut selected_index = 0usize;
         for (index, language) in languages.iter().enumerate() {
             let name = widestring(&language.language_name);
-            unsafe {
-                SendMessageW(
-                    language_combo,
-                    CB_ADDSTRING,
-                    0,
-                    name.as_ptr() as isize,
-                );
-            }
+            SendMessageW(
+                language_combo,
+                CB_ADDSTRING,
+                0,
+                name.as_ptr() as isize,
+            );
             if language.language_code == selected {
                 selected_index = index;
             }
         }
-        unsafe {
-            SendMessageW(
-                language_combo,
-                CB_SETCURSEL,
-                selected_index as WPARAM,
-                0,
-            );
-        }
+        SendMessageW(
+            language_combo,
+            CB_SETCURSEL,
+            selected_index as WPARAM,
+            0,
+        );
 
         let theme_lbl = GetDlgItem(parent, ID_LBL_THEME as i32);
         let tf = title_font(k);

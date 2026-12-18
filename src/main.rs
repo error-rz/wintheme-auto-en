@@ -662,7 +662,7 @@ fn set_language_from_control(hwnd: HWND) {
             log(&format!("Language preference save failed: {error}"));
         }
     }
-    refresh_ui(hwnd);
+    unsafe { refresh_ui(hwnd) };
 }
 
 fn on_autostart_clicked() {

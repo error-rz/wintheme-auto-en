@@ -178,7 +178,7 @@ pub fn notify_theme_changed(hwnd: HWND, is_dark: bool) {
     if let Some(Some(n)) = NOTIFIER.get() {
         notify::show_raw(n, &crate::i18n::text("notification.title"), &label);
     }
-    log(label);
+    log(&label);
 }
 
 pub struct PendingThemeChange {
