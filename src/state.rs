@@ -305,16 +305,15 @@ pub fn ensure_coords(state: &mut AppState) -> anyhow::Result<(f64, f64)> {
     if let Some(c) = state.coords {
         return Ok(c);
     }
-    if let Some(c) = read_coords_cache()? {
-        state.coords = Some(c);
-        state.coords_source = CoordsSource::CachedFile;
-        return Ok(c);
-    }
     if let (Some(lat), Some(lon)) = (state.cfg.latitude, state.cfg.longitude) {
         let c = (lat, lon);
         state.coords = Some(c);
         state.coords_source = CoordsSource::Config;
-        let _ = write_coords_cache(c);
+        return Ok(c);
+    }
+    if let Some(c) = read_coords_cache()? {
+        state.coords = Some(c);
+        state.coords_source = CoordsSource::CachedFile;
         return Ok(c);
     }
     if state.fetching_coords {
@@ -328,10 +327,22 @@ pub fn ensure_coords(state: &mut AppState) -> anyhow::Result<(f64, f64)> {
         let mut st = app.lock().unwrap();
         match result {
             Ok(c) => {
-                st.coords = Some(c);
-                st.coords_source = CoordsSource::System;
-                let _ = write_coords_cache(c);
-                log(&format!("Location obtained successfully: {:.4},{:.4}", c.0, c.1));
+                let (coords, source) = if let (Some(lat), Some(lon)) =
+                    (st.cfg.latitude, st.cfg.longitude)
+                {
+                    ((lat, lon), CoordsSource::Config)
+                } else {
+                    (c, CoordsSource::System)
+                };
+                st.coords = Some(coords);
+                st.coords_source = source;
+                if source == CoordsSource::System {
+                    let _ = write_coords_cache(coords);
+                }
+                log(&format!(
+                    "Location obtained successfully: {:.4},{:.4} ({source:?})",
+                    coords.0, coords.1
+                ));
                 if let Some(hwnd) = st.tray_hwnd {
                     unsafe {
                         PostMessageW(hwnd as HWND, MSG_REFRESH, 0, 0);

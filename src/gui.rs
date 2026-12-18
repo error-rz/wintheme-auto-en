@@ -94,6 +94,14 @@ unsafe fn apply_ui_font(parent: HWND, control: HWND) {
 pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
     let k = dpi_scale_for_window(parent);
     let s = |v: i32| -> i32 { ((v as f64) * k).round() as i32 };
+    let configured_coords = APP_STATE
+        .get()
+        .and_then(|app| {
+            app.lock()
+                .ok()
+                .map(|state| (state.cfg.latitude, state.cfg.longitude))
+        })
+        .unwrap_or((None, None));
 
     let card_mx = s(18);
     let card_w = s(BASE_W - 36);
@@ -206,7 +214,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             coord_h,
             "Lat:",
         );
-        make_edit(
+        let latitude_edit = make_edit(
             parent,
             hinst,
             ID_EDIT_LATITUDE,
@@ -215,6 +223,9 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             coord_edit_w,
             coord_h,
         );
+        if let Some(latitude) = configured_coords.0 {
+            SetWindowTextW(latitude_edit, widestring(&latitude.to_string()).as_ptr());
+        }
         make_static(
             parent,
             hinst,
@@ -226,7 +237,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             coord_h,
             "Lon:",
         );
-        make_edit(
+        let longitude_edit = make_edit(
             parent,
             hinst,
             ID_EDIT_LONGITUDE,
@@ -235,6 +246,9 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
             coord_edit_w,
             coord_h,
         );
+        if let Some(longitude) = configured_coords.1 {
+            SetWindowTextW(longitude_edit, widestring(&longitude.to_string()).as_ptr());
+        }
 
         make_static(
             parent,
@@ -626,15 +640,17 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
         }
 
         if let Some(h) = hwnd_opt(hwnd, ID_LBL_LOCATION) {
-            let manual_lat = read_edit_f64(hwnd, ID_EDIT_LATITUDE);
-            let manual_lon = read_edit_f64(hwnd, ID_EDIT_LONGITUDE);
+            let manual_text_present = edit_has_text(hwnd, ID_EDIT_LATITUDE)
+                || edit_has_text(hwnd, ID_EDIT_LONGITUDE);
 
-            let loc_line = if let Some(lat) = manual_lat {
-                let lon = manual_lon.unwrap_or(0.0);
-                let src = if manual_lon.is_some() { "Manual configuration" } else { "Manual latitude only" };
-                format!("Location: {lat:.2}°, {lon:.2}°（{src}）")
-            } else {
-                let loc_line = match coords {
+            let loc_line = match manual_coordinates(hwnd) {
+                Some((lat, lon)) => {
+                    format!("Location: {lat:.2}°, {lon:.2}°（Manual configuration）")
+                }
+                None if manual_text_present => {
+                    "Location: Enter both coordinates (lat -90..90, lon -180..180)".into()
+                }
+                None => match coords {
                     Some((lat, lon)) => {
                         let src = match coords_source {
                             CoordsSource::Config => "Manual configuration",
@@ -651,14 +667,13 @@ pub unsafe fn refresh_main_window(hwnd: HWND) {
                         None if fetching_coords => "Location: Fetching system location...".into(),
                         None => "Location: Not yet fetched".into(),
                     },
-                };
-                loc_line
+                },
             };
             SetWindowTextW(h, widestring(&loc_line).as_ptr());
 
             if let Some(btn) = hwnd_opt(hwnd, ID_BTN_OPEN_LOCATION_SETTINGS) {
                 // Show button only when no manual coordinates are set AND system location is disabled
-                let has_manual = manual_lat.is_some() || manual_lon.is_some();
+                let has_manual = manual_text_present;
                 let show_btn = !has_manual && location_status.as_deref() == Some("Disabled");
                 ShowWindow(btn, if show_btn { SW_SHOWNORMAL } else { SW_HIDE });
             }
@@ -725,6 +740,27 @@ fn read_edit_f64(parent: HWND, id: u32) -> Option<f64> {
         .trim()
         .parse()
         .ok()
+}
+
+fn edit_has_text(parent: HWND, id: u32) -> bool {
+    let Some(h) = hwnd_opt(parent, id) else {
+        return false;
+    };
+    let mut buf = [0u16; 2];
+    unsafe { GetWindowTextW(h, buf.as_mut_ptr(), buf.len() as i32) > 0 }
+}
+
+pub fn manual_coordinates(hwnd: HWND) -> Option<(f64, f64)> {
+    let latitude = read_edit_f64(hwnd, ID_EDIT_LATITUDE)?;
+    let longitude = read_edit_f64(hwnd, ID_EDIT_LONGITUDE)?;
+    if !latitude.is_finite()
+        || !(-90.0..=90.0).contains(&latitude)
+        || !longitude.is_finite()
+        || !(-180.0..=180.0).contains(&longitude)
+    {
+        return None;
+    }
+    Some((latitude, longitude))
 }
 
 fn fmt_hm(h: f64) -> String {

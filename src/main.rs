@@ -55,6 +55,7 @@ use win32::{
 };
 
 static WM_TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
+const EN_CHANGE: u32 = 0x0300;
 
 fn build_commit() -> &'static str {
     option_env!("GIT_SHA").unwrap_or("dev")
@@ -436,6 +437,12 @@ unsafe extern "system" fn wnd_proc(
                 let id = (wparam as u32) & 0xFFFF;
                 let notify_code = (wparam >> 16) as u32;
                 match id {
+                    gui::ID_EDIT_LATITUDE | gui::ID_EDIT_LONGITUDE
+                        if notify_code == EN_CHANGE =>
+                    {
+                        apply_manual_location_from_edits(hwnd);
+                        refresh_ui(hwnd);
+                    }
                     gui::ID_BTN_TOGGLE => {
                         tray::handle_menu_cmd(hwnd, tray::ID_TOGGLE);
                         refresh_ui(hwnd);
@@ -592,6 +599,43 @@ unsafe fn save_schedule_time_from_edits(hwnd: HWND) {
         }
         let _ = tick_unlocked();
         log(&format!("Timer updated: Light={s1} Dark={s2}"));
+    }
+}
+
+fn apply_manual_location_from_edits(hwnd: HWND) {
+    let Some((latitude, longitude)) = gui::manual_coordinates(hwnd) else {
+        return;
+    };
+    let Some(app) = APP_STATE.get() else {
+        return;
+    };
+    let Ok(mut st) = app.lock() else {
+        log("Manual location update failed: application state lock is unavailable");
+        return;
+    };
+    if st.cfg.latitude == Some(latitude)
+        && st.cfg.longitude == Some(longitude)
+        && st.coords == Some((latitude, longitude))
+        && st.coords_source == CoordsSource::Config
+    {
+        return;
+    }
+
+    st.cfg.latitude = Some(latitude);
+    st.cfg.longitude = Some(longitude);
+    st.coords = Some((latitude, longitude));
+    st.coords_source = CoordsSource::Config;
+    st.location_status = None;
+    st.sun_cache = None;
+    st.sun_cache_date = None;
+    let save_result = config::save(&st.cfg);
+    drop(st);
+
+    if let Err(error) = save_result {
+        log(&format!("Manual location save failed: {error}"));
+    }
+    if let Err(error) = tick_unlocked() {
+        log(&format!("Manual location recalculation failed: {error}"));
     }
 }
 
