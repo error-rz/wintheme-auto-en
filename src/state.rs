@@ -5,8 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::Time::{
-    GetTimeZoneInformation, TIME_ZONE_ID_DAYLIGHT, TIME_ZONE_ID_INVALID, TIME_ZONE_ID_STANDARD,
-    TIME_ZONE_INFORMATION,
+    GetTimeZoneInformation, TIME_ZONE_ID_INVALID, TIME_ZONE_INFORMATION,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FLASHW_ALL, FLASHWINFO, FlashWindowEx, PostMessageW, WM_APP,
@@ -37,6 +36,9 @@ pub static CHK_AUTOSTART: AtomicBool = AtomicBool::new(true);
 pub static CHK_START_MINIMIZED: AtomicBool = AtomicBool::new(true);
 pub static CHK_NIGHT_LIGHT: AtomicBool = AtomicBool::new(false);
 pub static CHK_NOTIFICATIONS: AtomicBool = AtomicBool::new(true);
+
+const TIME_ZONE_ID_STANDARD: u32 = 1;
+const TIME_ZONE_ID_DAYLIGHT: u32 = 2;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CoordsSource {

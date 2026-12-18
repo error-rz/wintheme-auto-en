@@ -119,7 +119,7 @@ pub unsafe fn populate_main_window(parent: HWND, hinst: HINSTANCE) {
         right: 0,
         bottom: 0,
     };
-    if GetClientRect(parent, &mut client) == 0 {
+    if unsafe { GetClientRect(parent, &mut client) } == 0 {
         crate::state::log("GetClientRect failed while laying out the main window");
         return;
     }
